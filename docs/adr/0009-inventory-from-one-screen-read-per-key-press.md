@@ -51,8 +51,10 @@ Research: [docs/research/crafting-helper/inventory-side.md](../research/crafting
 - **Saved shape:** one file per league in the overlay's data folder; per tab a read timestamp;
   per item an owned flag, an optional count and how it was set (read, copied, edited).
 - **Capture sits behind an interface.** `TabCapture` wraps the XDG Desktop Portal Screenshot
-  call (active window when the portal supports it, otherwise the screen); tests use a fake,
-  and other systems can supply their own adapter.
+  call. Startup feature-detects the portal version and `AvailableTargets`: v3 with an
+  active-window target requests that target, otherwise (or if that request fails) it falls
+  back once to the v2-compatible screen capture. Tests use a fake, and other systems can
+  supply their own adapter.
 
 ## Consequences
 

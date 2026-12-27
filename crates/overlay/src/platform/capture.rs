@@ -134,15 +134,63 @@ fn file_uri_to_path(uri: &str) -> Result<PathBuf, String> {
 #[cfg(target_os = "linux")]
 mod platform {
     use ashpd::desktop::screenshot::{AvailableTargets, ScreenshotOptions, ScreenshotProxy};
+    use ashpd::Error as PortalError;
 
     use super::{Frame, file_uri_to_path};
 
     pub struct Capturer {
+        /// True only when the portal advertises v3 and the active-window target.
+        active_window: bool,
+    }
+
+    /// Feature detection: v3 plus an advertised active-window target. Everything
+    /// else uses the v2-compatible screen capture path.
+    pub(super) fn supports_active_window(
         version: u32,
+        targets: Option<AvailableTargets>,
+    ) -> bool {
+        version >= 3
+            && targets.is_some_and(|targets| targets.contains(AvailableTargets::ACTIVE_WINDOW))
+    }
+
+    /// Retry the v2-compatible capture on portal/zbus/version errors, but not
+    /// after the user cancelled the portal dialog.
+    fn should_fall_back(error: &PortalError) -> bool {
+        !matches!(
+            error,
+            PortalError::Response(ashpd::desktop::ResponseError::Cancelled)
+        )
+    }
+
+    async fn request_capture(proxy: &ScreenshotProxy, active_window: bool) -> Result<String, PortalError> {
+        let mut options = ScreenshotOptions::default().set_interactive(Some(false));
+        if active_window {
+            options = options.set_target(Some(AvailableTargets::ACTIVE_WINDOW));
+        }
+        let request = proxy.screenshot(None, options).await?;
+        let response = request.response()?;
+        Ok(response.uri().as_str().to_string())
+    }
+
+    fn decode_frame(uri: &str) -> Result<Frame, String> {
+        let path = file_uri_to_path(uri)?;
+        let bytes = std::fs::read(&path)
+            .map_err(|e| format!("Could not read the screenshot file ({e})."))?;
+        let _ = std::fs::remove_file(&path);
+        let image = image::load_from_memory(&bytes)
+            .map_err(|e| format!("The screenshot was not a readable image ({e})."))?;
+        let rgb = image.to_rgb8();
+        let (width, height) = rgb.dimensions();
+        Ok(Frame {
+            width,
+            height,
+            rgb: rgb.into_raw(),
+        })
     }
 
     impl Capturer {
-        /// Check the desktop portal's screenshot interface once, at startup.
+        /// Check the desktop portal's screenshot interface once, at startup, and
+        /// remember whether the v3 active-window target is available.
         pub fn probe() -> Result<Capturer, String> {
             smol::block_on(async {
                 let proxy = ScreenshotProxy::new().await.map_err(|error| {
@@ -151,49 +199,69 @@ mod platform {
                     )
                 })?;
                 let version = proxy.version();
-                eprintln!("[capture] XDG Desktop Portal Screenshot version {version}");
-                Ok(Capturer { version })
+                let targets = if version >= 3 {
+                    match proxy.available_targets().await {
+                        Ok(targets) => Some(targets),
+                        Err(error) => {
+                            eprintln!(
+                                "[capture] Screenshot v{version} target probe failed ({error}); using screen capture"
+                            );
+                            None
+                        }
+                    }
+                } else {
+                    None
+                };
+                let active_window = supports_active_window(version, targets);
+                eprintln!(
+                    "[capture] XDG Desktop Portal Screenshot v{version} (active-window target: {active_window})"
+                );
+                Ok(Capturer { active_window })
             })
         }
 
-        /// Ask the portal for one non-interactive capture. On portals that
-        /// expose the active-window target, request it; otherwise take the
-        /// screen capture the portal returns. The portal's temporary PNG is
-        /// read and deleted immediately.
+        /// Ask the portal for one non-interactive capture. When feature-detected,
+        /// try the v3 active-window target first; if that request fails, fall
+        /// back once to the v2-compatible screen capture. The portal's temporary
+        /// PNG is read and deleted immediately.
         pub fn active_window(&self) -> Result<Frame, String> {
             smol::block_on(async {
                 let proxy = ScreenshotProxy::new()
                     .await
                     .map_err(|e| format!("No screenshot portal ({e})."))?;
-                let mut options = ScreenshotOptions::default().set_interactive(Some(false));
-                if self.version >= 3 {
-                    if let Ok(targets) = proxy.available_targets().await {
-                        if targets.contains(AvailableTargets::ACTIVE_WINDOW) {
-                            options = options.set_target(Some(AvailableTargets::ACTIVE_WINDOW));
-                        }
+                let uri = match request_capture(&proxy, self.active_window).await {
+                    Ok(uri) => uri,
+                    Err(error) if self.active_window && should_fall_back(&error) => {
+                        eprintln!(
+                            "[capture] active-window capture failed ({error}); falling back to screen capture"
+                        );
+                        request_capture(&proxy, false)
+                            .await
+                            .map_err(|e| format!("The screenshot portal failed ({e})."))?
                     }
-                }
-                let request = proxy
-                    .screenshot(None, options)
-                    .await
-                    .map_err(|e| format!("The screenshot portal refused the capture ({e})."))?;
-                let response = request
-                    .response()
-                    .map_err(|e| format!("The screenshot portal failed ({e})."))?;
-                let path = file_uri_to_path(response.uri().as_str())?;
-                let bytes = std::fs::read(&path)
-                    .map_err(|e| format!("Could not read the screenshot file ({e})."))?;
-                let _ = std::fs::remove_file(&path);
-                let image = image::load_from_memory(&bytes)
-                    .map_err(|e| format!("The screenshot was not a readable image ({e})."))?;
-                let rgb = image.to_rgb8();
-                let (width, height) = rgb.dimensions();
-                Ok(Frame {
-                    width,
-                    height,
-                    rgb: rgb.into_raw(),
-                })
+                    Err(error) => {
+                        return Err(format!("The screenshot portal failed ({error})."));
+                    }
+                };
+                decode_frame(&uri)
             })
+        }
+    }
+
+    #[cfg(test)]
+    mod tests {
+        use super::*;
+
+        #[test]
+        fn active_window_target_is_feature_detected_by_version_and_targets() {
+            assert!(!supports_active_window(2, Some(AvailableTargets::ACTIVE_WINDOW)));
+            assert!(!supports_active_window(3, None));
+            assert!(!supports_active_window(3, Some(AvailableTargets::SCREEN)));
+            assert!(supports_active_window(3, Some(AvailableTargets::ACTIVE_WINDOW)));
+            assert!(supports_active_window(
+                3,
+                Some(AvailableTargets::SCREEN | AvailableTargets::ACTIVE_WINDOW)
+            ));
         }
     }
 }
