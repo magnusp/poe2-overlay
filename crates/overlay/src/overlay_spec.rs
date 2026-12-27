@@ -1,6 +1,6 @@
 //! Pure specification of the overlay layer-shell surface.
 //!
-//! The surface is a bounded 528×640 panel centered on the selected output. It
+//! The surface is a bounded 628×640 panel centered on the selected output. It
 //! is never full-output: a bounded surface cannot become a pointer or keyboard
 //! trap, and the compositor always leaves the rest of the screen interactive.
 
@@ -19,7 +19,7 @@ pub const PANEL_SIZE: Size<Pixels> = Size {
 };
 
 /// Inset of the framed panel inside the surface. The frame fills the full
-/// 528×640 surface, so there is no outer transparent margin.
+/// 628×640 surface, so there is no outer transparent margin.
 pub const FRAME_INSET: f32 = 0.0;
 
 /// The layer-shell surface the overlay opens.
@@ -153,8 +153,8 @@ mod tests {
         assert_eq!(options.anchor, Anchor::empty());
         assert_eq!(options.exclusive_zone, Some(px(-1.0)));
         assert!(spec.transparent);
-        assert_eq!(spec.size(), size(px(528.0), px(640.0)));
-        assert_eq!(spec.width, 528.0);
+        assert_eq!(spec.size(), size(px(628.0), px(640.0)));
+        assert_eq!(spec.width, 628.0);
         assert_eq!(spec.height, 640.0);
     }
 
@@ -165,13 +165,13 @@ mod tests {
         // A full-output surface would be anchored to opposite edges or sized to
         // the display; this one is always the fixed panel rectangle.
         assert_eq!(spec.anchor, Anchor::empty());
-        assert_eq!(bounds.width, px(528.0));
+        assert_eq!(bounds.width, px(628.0));
         assert_eq!(bounds.height, px(640.0));
         assert!(bounds.width < px(1920.0) && bounds.height < px(1080.0));
         let region = spec.input_rectangles();
         assert_eq!(region.len(), 1);
         assert_eq!(region[0].origin, point(px(0.0), px(0.0)));
-        assert_eq!(region[0].size, size(px(528.0), px(640.0)));
+        assert_eq!(region[0].size, size(px(628.0), px(640.0)));
     }
 
     #[test]

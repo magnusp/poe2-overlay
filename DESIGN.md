@@ -22,7 +22,7 @@ maps every token in `crates/overlay/src/ui/theme.rs`.
 
 ## Layout
 
-The **Rail**: one 528×640 framed panel. A 58px tool
+The **Rail**: one 628×640 framed panel. A 58px tool
 rail on the left switches between five tools (Price, Craft, Sheet, Waystone, Regex) and
 holds Hide at the bottom. The active tool shows a header plate and a body that scrolls; a
 status line at the bottom carries the league picker and the div and chaos rates on
@@ -116,7 +116,7 @@ the font stacks degrade to system serifs without it.
 
 | Token | Value | Role |
 |---|---|---|
-| `layout.panel.width` | `528px` | Rail panel width |
+| `layout.panel.width` | `628px` | Rail panel width |
 | `layout.panel.height` | `640px` | Rail panel height |
 | `layout.rail.width` | `58px` | left tool rail width |
 | `shape.radius` | `0` | squared corners everywhere (PoE UI has no rounding; no pills) |

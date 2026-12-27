@@ -18,7 +18,7 @@ views and state; there is no webview, JS bridge, Node, GTK or WebKit in the
 build.
 
 **Overlay**:
-The layer-shell surface the app draws over the game: a bounded 528×640 centered
+The layer-shell surface the app draws over the game: a bounded 628×640 centered
 surface on the OVERLAY layer, never full-output, with pointer input restricted to
 the panel by `set_input_region`. Manual gate: confirm on the live Wayland
 compositor that it composites above a fullscreen game, passes clicks outside the
@@ -62,7 +62,7 @@ game; colour never carries severity alone.
 _Avoid_: "price" for a waystone; "mod roll" for the danger flags.
 
 **Rail**:
-The overlay's layout: one 528×640 panel with a 58px tool rail on the left (Price,
+The overlay's layout: one 628×640 panel with a 58px tool rail on the left (Price,
 Craft, Sheet, Waystone, Regex), the active tool's header plate and body, and the
 status line at the bottom. Each tool keeps its last content while another is
 shown. Manual gate: visual contrast and layout parity over a bright game scene.

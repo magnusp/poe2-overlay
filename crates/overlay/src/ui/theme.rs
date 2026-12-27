@@ -68,7 +68,7 @@ pub mod type_scale {
 
 /// Shape, stroke, and layout sizes in logical pixels.
 pub mod layout {
-    pub const PANEL_WIDTH: f32 = 528.0;
+    pub const PANEL_WIDTH: f32 = 628.0;
     pub const PANEL_HEIGHT: f32 = 640.0;
     pub const RAIL_WIDTH: f32 = 58.0;
     pub const RADIUS: f32 = 0.0;
@@ -155,7 +155,7 @@ mod tests {
 
     #[test]
     fn shape_stroke_layout_and_motion_tokens_match_design() {
-        assert_eq!(layout::PANEL_WIDTH, 528.0);
+        assert_eq!(layout::PANEL_WIDTH, 628.0);
         assert_eq!(layout::PANEL_HEIGHT, 640.0);
         assert_eq!(layout::RAIL_WIDTH, 58.0);
         assert_eq!(layout::RADIUS, 0.0);

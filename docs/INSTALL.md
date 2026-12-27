@@ -5,7 +5,7 @@ reference-tool setup see `docs/research/INSTALL.md`; for the architecture see th
 in `docs/adr/` and the glossary in `CONTEXT.md`.
 
 The overlay is a single Rust binary using **gpui 0.3.0**'s Wayland backend. It draws a
-fixed 528×640 centered `wlr-layer-shell` surface on the OVERLAY layer over a fullscreen
+fixed 628×640 centered `wlr-layer-shell` surface on the OVERLAY layer over a fullscreen
 Proton game. No Node/npm, GTK or WebKitGTK is required.
 
 ## 1. Build

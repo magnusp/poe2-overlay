@@ -2,7 +2,7 @@
 
 A Wayland-native **Path of Exile 2 trade overlay** built as one Rust binary on
 **gpui 0.3.0** (Wayland backend). It draws over a fullscreen Proton game as a fixed
-528×640 centered `wlr-layer-shell` OVERLAY surface, reads the hovered item through
+628×640 centered `wlr-layer-shell` OVERLAY surface, reads the hovered item through
 the clipboard, and prices it against the GGG trade2 API and poe.ninja. There is no
 There is no webview, Node, GTK or WebKit in the build or runtime.
 
