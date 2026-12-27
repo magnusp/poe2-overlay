@@ -1,0 +1,30 @@
+[package]
+name = "poe2-overlay"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+authors.workspace = true
+description = "Wayland-native Path of Exile 2 trade overlay"
+publish = false
+
+[lib]
+name = "poe2_overlay"
+path = "src/lib.rs"
+
+[[bin]]
+name = "poe2-overlay"
+path = "src/main.rs"
+
+[dependencies]
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+
+[dependencies.gpui]
+version = "0.3.0"
+default-features = false
+features = ["wayland", "font-kit"]
+
+[dependencies.gpui_platform]
+version = "0.3.0"
+default-features = false
+features = ["wayland"]
