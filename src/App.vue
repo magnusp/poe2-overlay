@@ -1,5 +1,5 @@
 <script setup lang="ts">
-// The overlay UI, "Rail" layout (plan 0004, design deck round 2). One framed panel: a
+// The overlay UI, "Rail" layout. One framed panel: a
 // tool rail on the left (Price, Craft, Sheet, Waystone, Regex), the active tool's header plate
 // and body, and a status line with the league picker and currency rates at the bottom.
 //
@@ -1440,7 +1440,7 @@ body,
 }
 
 /* The backdrop is click-through; only the frame captures input. The layer-shell
-   surface is a bounded centred rectangle (ADR-0003). */
+   surface is a bounded centred rectangle (ADR-0007). */
 .overlay-root {
   position: fixed;
   inset: 0;
@@ -1488,7 +1488,7 @@ body,
 }
 
 /* Frame: a constant painted region (avoids the WebKitGTK transparent-repaint ghosts,
-   ADR-0003), solid so the game scene never washes out the text. Bronze double edge,
+   ADR-0007), solid so the game scene never washes out the text. Bronze double edge,
    faint noise, and gilt corner brackets. */
 .frame {
   position: absolute;

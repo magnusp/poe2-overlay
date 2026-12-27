@@ -1,6 +1,6 @@
 # poe2-overlay — install & launch (CachyOS + KDE Plasma 6 Wayland)
 
-The build-and-package runbook for the overlay itself (T6). For the *PathofTrading*
+The build-and-package runbook for the overlay itself. For the *PathofTrading*
 reference-tool setup see `docs/research/INSTALL.md`; for the architecture see the ADRs
 in `docs/adr/` and the glossary in `CONTEXT.md`.
 
@@ -17,14 +17,14 @@ npm run tauri:build
 Produces three bundles under `src-tauri/target/release/bundle/` — `appimage/`, `deb/`,
 `rpm/` — plus the bare binary at `src-tauri/target/release/poe2-overlay`. The
 `tauri:build` script sets `GDK_BACKEND=wayland` (required for the layer-shell surface
-on KDE Wayland; WebKit's DMABUF renderer stays on, see plan 0003 T8), plus two flags that keep the
+on KDE Wayland; WebKit's DMABUF renderer stays on), plus two flags that keep the
 AppImage step from failing: `APPIMAGE_EXTRACT_AND_RUN=1` (bundle without FUSE, e.g. in a
 container/CI) and `NO_STRIP=1` (skip linuxdeploy's strip pass — it errors on the bundled
 WebKit/GStreamer libs on this stack; yields a larger but reliably-built AppImage). The
 local install uses the bare release binary regardless, so an AppImage failure never
 blocks it.
 
-Build deps (all already present on this machine per plan T1): `webkit2gtk-4.1`, `gtk3`,
+Build deps (all already present on this machine): `webkit2gtk-4.1`, `gtk3`,
 `gtk-layer-shell`, `base-devel`, `openssl`, `librsvg`, `libappindicator-gtk3`.
 
 ## 2. Install
@@ -57,9 +57,9 @@ The installer also fetches **Fontin** (exljbris, PoE's UI typeface) into
 redistributable, so it is downloaded from the author's site rather than shipped in this
 repo. Purely cosmetic: the overlay theme falls back to system serifs when it's absent.
 
-> The regex cheat-sheet (T8) has **no hotkey**: its old `Ctrl+Alt+F` key opens the price
-> sheet (T9) — poe.ninja prices for the active league, for reward panels the game offers no
-> clipboard copy on. The cheat-sheet itself is on the overlay's tool rail (plan 0004).
+> The regex cheat-sheet has **no hotkey**: its old `Ctrl+Alt+F` key opens the price
+> sheet — poe.ninja prices for the active league, for reward panels the game offers no
+> clipboard copy on. The cheat-sheet itself is on the overlay's tool rail.
 
 **Why autostart matters (ADR-0002):** the KDE shortcuts launch `poe2-overlay --price-check`,
 and `tauri-plugin-single-instance` forwards that flag to the *already-running* instance.

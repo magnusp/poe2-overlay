@@ -6,15 +6,10 @@ the hovered item, and prices it against the GGG trade2 API + poe.ninja — the s
 job the Windows-only Overwolf "PoE Overlay II" does, but built for native KWin
 Wayland where the X11-based overlays (Exiled-Exchange-2, awakened-poe-trade) fail.
 
-> Status: **working — user-verified in-game**: the MVP (plan
-> `docs/plans/archive/0001-mvp-price-check-overlay.md`), the Rail redesign (plan
-> `docs/plans/archive/0004-rail-redesign.md`) and the 1.0 pricing depth built so far
-> (plan `docs/plans/active/0003-1.0-launch-pricing-depth.md`). The overlay wears PoE2's
-> own tooltip look (Fontin, bronze/gold, rarity colors — see `DESIGN.md` and
-> `docs/theme-preview.png`) with on-demand keyboard focus for the typed filters
+> Status: **working pre-gpui build — user-verified in-game**; the gpui migration is
+> pending. The overlay wears PoE2's own tooltip look (Fontin, bronze/gold, rarity
+> colors — see `DESIGN.md`) with on-demand keyboard focus for the typed filters
 > (ADR-0007).
-
-![The four tools of the overlay](docs/theme-preview.png)
 
 ## What it does
 
@@ -95,13 +90,16 @@ npm run tauri:dev   # or: npm run tauri dev
 
 ## License & attribution
 
-**GPL-3.0-or-later** (see `LICENSE`). The pricing core reimplements techniques from
+**GPL-3.0-or-later** (see `LICENSE`). This repository is a fork of
+[andre-lund/poe2-overlay](https://github.com/andre-lund/poe2-overlay), originally by
+André Lund under the same license; see `NOTICE` for the preserved lineage and
+attribution. The pricing core reimplements techniques from
 [PathofTrading](https://github.com/brendancohan/PathofTrading) by brendancohan
 (GPLv3) — studied as the validated reference on this exact stack and translated to
-Rust, so this project carries the GPL lineage forward. The reference itself is
-vendored unmodified (license and headers intact) under `eval-pathoftrading/` for
-provenance. ExileWatch and other overlays were studied as *behavioral* references
-only (see ADR-0001); no code from them is included.
+Rust, so this project carries the GPL lineage forward. A local reference clone used
+during development is ignored by git, not part of this repository. ExileWatch and
+other overlays were studied as *behavioral* references only (see ADR-0001); no code
+from them is included.
 
 Not affiliated with Grinding Gear Games. The overlay uses the public trade2 API and
 poe.ninja, and self-throttles against GGG's `X-Rate-Limit` headers (ADR-0004).

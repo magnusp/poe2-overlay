@@ -5,13 +5,9 @@ status: proposed
 # NNNN — <decision title: what was decided, not the topic>
 
 **Implemented by:** _pending_
-<!-- A single line, always present. When an implementing plan exists, replace
-     `_pending_` with a link to it AND the implementing commits (grouped by
-     task id), e.g.
-       **Implemented by:** [docs/plans/active/<slug>.md](../plans/active/<slug>.md), commits abc1234 (T1) · def5678 (T2)
-     then repoint the link to ../plans/archive/<slug>.md in the same commit that
-     archives the plan. The commits mirror the plan's `commit refs:` frontmatter;
-     all other as-built detail lives in the PLAN, never here. -->
+<!-- A single line, always present. Replace `_pending_` with the implementing
+     commit refs when the decision lands, e.g.
+       **Implemented by:** commits abc1234, def5678 -->
 
 <One-paragraph statement of the decision, in the present tense — what is now
 true for the repo.>

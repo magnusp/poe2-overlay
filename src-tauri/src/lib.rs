@@ -165,7 +165,7 @@ pub fn run() {
                 let app = app.clone();
                 std::thread::spawn(move || hotkey::read_tab(&app));
             } else if argv.iter().any(|a| a == "--hide") {
-                // Compositor-level dismiss (ADR-0003): KDE forwards `--hide` here.
+                // Compositor-level dismiss (ADR-0007): KDE forwards `--hide` here.
                 // KWin owns the shortcut, so it always reaches us even if the
                 // OVERLAY surface were grabbing all pointer/keyboard input — the
                 // guaranteed escape from any input-trap, plus the normal close key.

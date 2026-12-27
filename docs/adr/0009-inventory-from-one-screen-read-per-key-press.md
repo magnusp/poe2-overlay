@@ -4,7 +4,7 @@ status: accepted
 
 # 0009 — The player's crafting inventory comes from one screen read per key press, never from automation
 
-**Implemented by:** [docs/plans/active/0005-craft-tool.md](../plans/active/0005-craft-tool.md)
+**Implemented by:** _pending_
 **Hard to reverse:** H5 — it sets what the app may read from the screen and when, under GGG's tool policy; H1 — the inventory is saved player data.
 **Builds on:** [ADR-0002](0002-kde-global-shortcut-hotkey.md) (hotkeys), [ADR-0008](0008-item-engine-crate-wish-list-target.md) (what the inventory serves)
 
@@ -48,7 +48,7 @@ Research: [docs/research/crafting-helper/inventory-side.md](../research/crafting
 - **Saved shape:** one file per league in the overlay's data folder; per tab a read timestamp;
   per item an owned flag, an optional count and how it was set (read, copied, edited).
 - **Capture sits behind an interface.** The KDE call is the first implementation; the Windows
-  port (plan 0002) adds its own.
+  port adds its own.
 
 ## Consequences
 

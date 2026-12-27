@@ -1,0 +1,19 @@
+PoE2 Overlay — lineage and attribution
+======================================
+
+This repository is a fork of andre-lund/poe2-overlay, originally developed by
+André Lund and licensed under GPL-3.0-or-later. The original copyright and
+license notice are preserved; the full license text is in LICENSE. Fork
+modifications are distributed under the same GPL-3.0-or-later license.
+
+The pricing core reimplements PathofTrading by brendancohan
+(https://github.com/brendancohan/PathofTrading), which is GPLv3. The original
+project studied PathofTrading closely and translated it to Rust; this fork
+preserves that GPL lineage. A local copy of PathofTrading used during
+development is ignored by git and is not part of this repository.
+
+ExileWatch, Waystone and the other overlays discussed in
+docs/research/RESEARCH.md were studied as behavioral references only; no code
+from them is included.
+
+This project is not affiliated with Grinding Gear Games.

@@ -28,7 +28,7 @@ const OVERLAY_H: i32 = 640;
 /// tauri.conf.json): gtk-layer-shell requires promotion *before* the GTK window
 /// is mapped. Reference: PathofTrading / ExileWatch (technique only — ADR-0001).
 ///
-/// **Why a sized sub-output surface, not full-output (ADR-0003):** a four-edge
+/// **Why a sized sub-output surface, not full-output (ADR-0007):** a four-edge
 /// (full-output) surface covers the entire screen, and a `wl_surface`'s input
 /// region defaults to the whole surface — CSS `pointer-events: none` does *not*
 /// shrink it — so the surface swallows every click on the desktop and traps all

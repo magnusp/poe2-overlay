@@ -32,3 +32,6 @@ eval-pathoftrading/
 *.njsproj
 *.sln
 *.sw?
+
+# Local work plans (not version controlled)
+docs/plans/
