@@ -11,7 +11,7 @@ use std::thread;
 use std::time::Duration;
 
 use overlay_core::cheatsheet::cheatsheet;
-use overlay_core::craft::CraftState;
+use overlay_core::craft::{CraftState, EntryIn, ProfileAction};
 use overlay_core::item_engine::ModTable;
 use overlay_core::mod_data::{self, LoadOutcome};
 use overlay_core::trade::{ParsedItem, PriceResult, Pricing};
@@ -21,7 +21,7 @@ use crate::cli::Flag;
 use crate::flow::{self, CopyConfig, InFlight, Pricer};
 use crate::ipc;
 use crate::platform::{
-    Capturer, SystemClipboard, TabCapture, UinputSynth, X11Clipboard,
+    Capturer, ClipboardWrite, SystemClipboard, TabCapture, UinputSynth, X11Clipboard,
 };
 use crate::state::Action;
 
@@ -312,4 +312,113 @@ pub fn start_listener(services: Arc<Services>) -> Result<(), ipc::IpcError> {
         listener.serve(move |flag| dispatch(&services, flag));
     });
     Ok(())
+}
+
+/// Re-run the last price check with edited filters. `previous` is the old
+/// verdict text when this is a "Search again".
+pub fn requery(services: &Arc<Services>, request: crate::state::RequeryRequest, previous: Option<String>) {
+    let services = services.clone();
+    thread::spawn(move || {
+        let result = services.runtime.block_on(services.pricing.requery(
+            request.league,
+            request.parsed_stats,
+            request.base_properties,
+        ));
+        let _ = services.tx.send(Action::SearchAgainResult { previous, result });
+    });
+}
+
+/// Switch league: update the pricing override, refresh the market, and reload
+/// the sheet category when requested.
+pub fn set_league(services: &Arc<Services>, league: String, reload_sheet: Option<String>) {
+    let services = services.clone();
+    thread::spawn(move || {
+        services.pricing.set_league(Some(league));
+        let market = services.runtime.block_on(services.pricing.market());
+        let _ = services.tx.send(Action::Market(market));
+        if let Some(category) = reload_sheet {
+            let sheet = services.runtime.block_on(services.pricing.price_sheet(&category));
+            let _ = services.tx.send(Action::SheetLoaded(sheet));
+        }
+        let _ = services.tx.send(Action::LeagueBusy(false));
+    });
+}
+
+pub fn craft_current(services: &Services) {
+    let table = services.table();
+    let result = services.craft.current(table.as_deref());
+    let _ = services.tx.send(Action::CraftResult(result));
+}
+
+pub fn craft_set_entries(services: &Services, entries: Vec<EntryIn>) {
+    let table = services.table();
+    let result = services.craft.set_entries(table.as_deref(), entries);
+    let _ = services.tx.send(Action::CraftResult(result));
+}
+
+pub fn craft_set_worn(services: &Services, replace: Option<usize>) {
+    let table = services.table();
+    let result = services.craft.set_worn(table.as_deref(), replace);
+    let _ = services.tx.send(Action::CraftResult(result));
+}
+
+pub fn craft_profile(services: &Services, action: ProfileAction, name: String) {
+    let table = services.table();
+    let result = services.craft.profile(table.as_deref(), action, &name);
+    let _ = services.tx.send(Action::CraftResult(result));
+}
+
+pub fn craft_search(services: &Services, query: String) {
+    let table = services.table();
+    let hits = services.craft.search(table.as_deref(), &query);
+    let _ = services.tx.send(Action::CraftHits(hits));
+}
+
+pub fn craft_refresh_data(services: &Arc<Services>) {
+    let services = services.clone();
+    thread::spawn(move || {
+        let mut result = {
+            let table = services.table();
+            services.craft.current(table.as_deref())
+        };
+        let outcome = match cache_dir() {
+            Some(dir) => services.runtime.block_on(mod_data::refresh_now(
+                &dir,
+                &services.pricing.client(),
+                mod_data::now(),
+            )),
+            None => Err("no cache folder".to_string()),
+        };
+        match outcome {
+            Ok(table) => {
+                result.notice = Some(format!(
+                    "Downloaded the mod data for game version {}.",
+                    table.game_version
+                ));
+                *services.mod_data.write().unwrap_or_else(|e| e.into_inner()) =
+                    Some(Arc::new(table));
+            }
+            Err(error) => {
+                result.notice = Some(format!(
+                    "Download failed ({error}); the mod data in use stays."
+                ));
+            }
+        }
+        let _ = services.tx.send(Action::CraftResult(result));
+    });
+}
+
+/// Write a cheat-sheet pattern to the X11 clipboard and report the copy state.
+pub fn copy_regex(services: &Arc<Services>, regex: String) {
+    let services = services.clone();
+    thread::spawn(move || {
+        let action = match &services.clip_write {
+            Some(clip) => match clip.write(&regex) {
+                Ok(()) => Action::RegexCopied(regex),
+                Err(error) => Action::RegexCopyFailed(error),
+            },
+            None => Action::RegexCopyFailed("X11 clipboard is unavailable".into()),
+        };
+        let _ = services.tx.send(action);
+    });
 }

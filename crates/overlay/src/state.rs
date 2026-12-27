@@ -5,6 +5,7 @@ use overlay_core::cheatsheet::Cheatsheet;
 use overlay_core::craft::{CraftResult, FamilyView};
 use overlay_core::danger::DangerReport;
 use overlay_core::trade::{BaseProp, Market, ParsedStat, PriceResult, PriceSheet, PriceStatus};
+use serde::{Deserialize, Serialize};
 
 use crate::platform::ReadTabResult;
 
@@ -85,6 +86,66 @@ pub struct SheetPanel {
 pub struct RegexPanel {
     pub cheatsheet: Option<Cheatsheet>,
     pub copied: Option<String>,
+    pub copy_error: Option<String>,
+}
+
+/// The filters carried from a price result into a requery.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct RequeryRequest {
+    pub league: String,
+    pub parsed_stats: Vec<ParsedStat>,
+    pub base_properties: Vec<BaseProp>,
+}
+
+impl PricePanel {
+    pub fn requery_request(&self, league: &str) -> RequeryRequest {
+        RequeryRequest {
+            league: league.to_string(),
+            parsed_stats: self.stats.clone(),
+            base_properties: self.base_props.clone(),
+        }
+    }
+
+    pub fn toggle_stat(&mut self, index: usize) {
+        if let Some(stat) = self.stats.get_mut(index) {
+            stat.active = !stat.active;
+        }
+    }
+
+    pub fn toggle_prop(&mut self, index: usize) {
+        if let Some(prop) = self.base_props.get_mut(index) {
+            prop.active = !prop.active;
+        }
+    }
+
+    pub fn set_stat_bound(&mut self, index: usize, max: bool, value: String) {
+        if let Some(stat) = self.stats.get_mut(index) {
+            if max {
+                stat.max = value;
+            } else {
+                stat.min = value;
+            }
+        }
+    }
+
+    pub fn set_prop_bound(&mut self, index: usize, max: bool, value: String) {
+        if let Some(prop) = self.base_props.get_mut(index) {
+            if max {
+                prop.max = value;
+            } else {
+                prop.min = value;
+            }
+        }
+    }
+
+    pub fn verdict_text(&self) -> Option<String> {
+        self.result
+            .as_ref()?
+            .verdict
+            .as_ref()
+            .map(overlay_core::price_axis::verdict_text)
+    }
 }
 
 /// The whole Rail state.
@@ -137,6 +198,16 @@ pub enum Action {
     LeagueSelected(String),
     SetPriceBusy(bool),
     RequeryResult(PriceResult),
+    SearchAgainResult { previous: Option<String>, result: PriceResult },
+    SheetBusy(bool),
+    LeagueBusy(bool),
+    CraftBusy(bool),
+    CraftQuery(String),
+    CraftHits(Vec<FamilyView>),
+    CraftProfileEdit(Option<ProfileEdit>),
+    CraftProfileName(String),
+    RegexCopied(String),
+    RegexCopyFailed(String),
 }
 
 impl RailState {
@@ -206,7 +277,46 @@ impl RailState {
                 self.apply_price_result(result);
                 self.price.busy = false;
             }
+            Action::SearchAgainResult { previous, result } => {
+                self.finish_search_again(previous, result);
+            }
+            Action::SheetBusy(busy) => self.sheet.busy = busy,
+            Action::LeagueBusy(busy) => self.league_busy = busy,
+            Action::CraftBusy(busy) => self.craft.busy = busy,
+            Action::CraftQuery(query) => self.craft.query = query,
+            Action::CraftHits(hits) => self.craft.hits = hits,
+            Action::CraftProfileEdit(edit) => self.craft.profile_edit = edit,
+            Action::CraftProfileName(name) => self.craft.profile_name = name,
+            Action::RegexCopied(regex) => {
+                self.regex.copied = Some(regex);
+                self.regex.copy_error = None;
+            }
+            Action::RegexCopyFailed(error) => {
+                self.regex.copy_error = Some(error);
+                self.regex.copied = None;
+            }
         }
+    }
+
+    /// "Search again": remember the current range before starting a requery.
+    pub fn begin_search_again(&mut self) -> Option<String> {
+        if self.price.result.is_none() || self.price.busy {
+            return None;
+        }
+        self.price.busy = true;
+        self.price.verdict_text()
+    }
+
+    /// Apply a requery result; keep the old range beside the new one, struck
+    /// through, only when both exist and differ.
+    pub fn finish_search_again(&mut self, previous: Option<String>, result: PriceResult) {
+        self.apply_price_result(result);
+        self.price.busy = false;
+        let after = self.price.verdict_text();
+        self.price.prev_verdict = match (previous, after) {
+            (Some(before), Some(after)) if before != after => Some(before),
+            _ => None,
+        };
     }
 
     pub fn apply_price_result(&mut self, result: PriceResult) {
@@ -336,6 +446,144 @@ mod tests {
         assert_eq!(state.active_tool, Tool::Craft);
         assert!(state.craft.price.is_none());
         assert_eq!(state.craft.result.as_ref().unwrap().item, "Bow");
+    }
+
+    #[test]
+    fn sheet_and_regex_state_are_retained_across_tool_switches() {
+        use overlay_core::cheatsheet::cheatsheet;
+        use overlay_core::trade::{Market, PriceSheet};
+        let mut state = RailState::default();
+        let sheet = PriceSheet {
+            league: "Standard".into(),
+            category: "Runes".into(),
+            groups: Vec::new(),
+            entries: Vec::new(),
+            rates: None,
+            market: Market {
+                league: "Standard".into(),
+                leagues: vec!["Standard".into()],
+                divine: None,
+                chaos: None,
+                rates_age_mins: None,
+                rates_source: Some(overlay_core::trade::RateSource::Ninja),
+            },
+        };
+        state.apply(Action::SheetLoaded(sheet));
+        state.apply(Action::CheatsheetLoaded(cheatsheet()));
+        assert_eq!(state.sheet.sheet.as_ref().unwrap().category, "Runes");
+        assert!(state.regex.cheatsheet.is_some());
+        state.apply(Action::SelectTool(Tool::Price));
+        assert_eq!(state.sheet.sheet.as_ref().unwrap().category, "Runes");
+        assert!(state.regex.cheatsheet.is_some());
+    }
+
+    #[test]
+    fn regex_copy_action_sets_copied_label_or_error() {
+        let mut state = RailState::default();
+        state.apply(Action::RegexCopied("resistance".into()));
+        assert_eq!(state.regex.copied.as_deref(), Some("resistance"));
+        assert_eq!(state.regex.copy_error, None);
+        state.apply(Action::RegexCopyFailed("no X11".into()));
+        assert_eq!(state.regex.copied, None);
+        assert_eq!(state.regex.copy_error.as_deref(), Some("no X11"));
+    }
+
+    #[test]
+    fn price_filter_edits_round_trip_into_the_requery_payload() {
+        use overlay_core::trade::{BaseProp, ParsedStat};
+        let mut state = RailState::default();
+        let result = PriceResult {
+            status: PriceStatus::Success,
+            item: "Bow".into(),
+            message: None,
+            listings: Vec::new(),
+            total: None,
+            parsed_stats: vec![
+                ParsedStat {
+                    id: "stat.hp".into(),
+                    text: "+89 to maximum Life".into(),
+                    tier: None,
+                    value: Some(89.0),
+                    min: "71".into(),
+                    max: String::new(),
+                    active: true,
+                },
+                ParsedStat {
+                    id: "stat.cr".into(),
+                    text: "+45% to Cold Resistance".into(),
+                    tier: None,
+                    value: Some(45.0),
+                    min: "36".into(),
+                    max: String::new(),
+                    active: false,
+                },
+            ],
+            base_properties: vec![BaseProp {
+                id: "dps".into(),
+                text: "Total DPS 235.8".into(),
+                value: "235.8".into(),
+                min: "212".into(),
+                max: String::new(),
+                active: true,
+            }],
+            league: "Standard".into(),
+            leagues: vec!["Standard".into()],
+            verdict: None,
+            market: None,
+            stack_value: None,
+        };
+        state.apply(Action::PriceResult(result));
+        state.price.toggle_stat(1);
+        state.price.set_stat_bound(0, false, "80".into());
+        state.price.set_prop_bound(0, false, "200".into());
+        state.price.toggle_prop(0);
+        let request = state.price.requery_request("Standard");
+        assert_eq!((request.parsed_stats[0].min.as_str(), request.parsed_stats[1].active, request.base_properties[0].active), ("80", true, false));
+        let json = serde_json::to_string(&request).unwrap();
+        let round: super::RequeryRequest = serde_json::from_str(&json).unwrap();
+        assert_eq!(round, request);
+    }
+
+    #[test]
+    fn search_again_keeps_the_previous_verdict_only_when_it_changed() {
+        use overlay_core::trade::{Listing, Verdict};
+        fn with_verdict(low: f64, high: f64) -> PriceResult {
+            let mut r = price_result("Bow", PriceStatus::Success);
+            r.listings = vec![Listing {
+                display: format!("{low} E"),
+                exalt_val: low,
+                age: "1h".into(),
+                age_hours: Some(1.0),
+            }];
+            r.verdict = Some(Verdict {
+                low,
+                high,
+                low_display: format!("{low} E"),
+                high_display: format!("{high} E"),
+                left_out: 0,
+                left_out_from: None,
+            });
+            r
+        }
+        let mut state = RailState::default();
+        state.apply(Action::PriceResult(with_verdict(40.0, 45.0)));
+        let before = state.begin_search_again().expect("has before");
+        assert!(state.price.busy);
+        state.finish_search_again(Some(before), with_verdict(50.0, 55.0));
+        assert_eq!(state.price.prev_verdict.as_deref(), Some("40–45 E"));
+        // A requery with an unchanged range shows no struck-through previous range.
+        let before = state.begin_search_again().expect("has before");
+        state.finish_search_again(Some(before), with_verdict(50.0, 55.0));
+        assert_eq!(state.price.prev_verdict, None);
+    }
+
+    #[test]
+    fn rate_limit_result_arms_the_countdown() {
+        let mut result = price_result("Bow", PriceStatus::RateLimited);
+        result.message = Some("Rate limit approaching — wait 42s".into());
+        let mut state = RailState::default();
+        state.apply(Action::PriceResult(result));
+        assert_eq!(state.price.rate_wait, 42);
     }
 
     #[test]

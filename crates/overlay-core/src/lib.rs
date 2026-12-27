@@ -5,6 +5,8 @@
 //! geometry, rate-source selection, and IPC contract types. It has no Tauri,
 //! gpui, Wayland, or OS dependencies.
 
+pub use item_engine;
+
 pub mod cheatsheet;
 pub mod craft;
 pub mod danger;

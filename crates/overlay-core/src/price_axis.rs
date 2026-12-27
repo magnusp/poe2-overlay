@@ -123,7 +123,7 @@ pub fn build_price_axis(
 
     let bracket_start = (x(verdict.low) - 8.0).max(2.0);
     let bracket_end = (x(verdict.high) + 8.0).min(WIDTH - 2.0);
-    let label = unit_text(&range_text(verdict));
+    let label = unit_text(&verdict_text(verdict));
     let label_x = ((bracket_start + bracket_end) / 2.0).clamp(40.0, WIDTH - 40.0);
 
     Some(PriceAxis {
@@ -141,7 +141,8 @@ pub fn build_price_axis(
     })
 }
 
-fn range_text(verdict: &Verdict) -> String {
+/// The verdict as display text, e.g. `40–45 E` or `900 E – 1.06 D`.
+pub fn verdict_text(verdict: &Verdict) -> String {
     if verdict.low_display == verdict.high_display {
         return verdict.low_display.clone();
     }

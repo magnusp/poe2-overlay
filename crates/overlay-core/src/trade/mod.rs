@@ -160,7 +160,7 @@ pub struct Listing {
 /// A parsed stat line resolved to a trade2 stat id, with the value used to seed the
 /// search filter. Sent to the overlay so T5 can render per-stat toggles + requery
 /// (round-trips back into the `requery` command, hence `Deserialize`).
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct ParsedStat {
     pub id: String,
@@ -176,7 +176,7 @@ pub struct ParsedStat {
 /// A base property (class / rarity / base type / name / ilvl / DPS / defences / flags
 /// …) that can be toggled into the trade2 query. `active` mirrors the reference's
 /// defaults, plus the plan 0003 T4 property defaults.
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct BaseProp {
     pub id: String,

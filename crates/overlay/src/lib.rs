@@ -13,25 +13,29 @@ pub mod platform;
 pub mod state;
 pub mod ui;
 
+use std::collections::HashMap;
+use std::sync::atomic::Ordering;
 use std::sync::{Arc, mpsc};
 use std::time::Duration;
 
-use gpui::{
-    App, AppContext, Context, FontWeight, IntoElement, ParentElement, Render, Styled, Window,
-    WindowOptions, div, prelude::*, px,
-};
+use gpui::{App, AppContext, Context, Entity, Window, WindowOptions};
+use gpui::prelude::*;
 use gpui_platform::application;
 
 use app::Services;
 use overlay_spec::OverlaySpec;
-use state::{Action, RailState, Tool};
-use ui::theme;
+use state::{Action, RailState};
+use ui::text_input::TextInput;
 
 /// Application shell view.
 pub struct OverlayShell {
-    pub state: RailState,
-    spec: OverlaySpec,
-    services: Arc<Services>,
+    pub(crate) state: RailState,
+    pub(crate) spec: OverlaySpec,
+    pub(crate) services: Arc<Services>,
+    pub(crate) sheet_filter: Entity<TextInput>,
+    pub(crate) craft_query: Entity<TextInput>,
+    pub(crate) profile_name: Entity<TextInput>,
+    pub(crate) bound_inputs: HashMap<String, Entity<TextInput>>,
 }
 
 impl OverlayShell {
@@ -63,10 +67,66 @@ impl OverlayShell {
         })
         .detach();
 
+        let weak = cx.entity().downgrade();
+        let sheet_filter = cx.new(|cx| TextInput::new_state(cx, "", "Filter by name, e.g. annul"));
+        {
+            let weak = weak.clone();
+            sheet_filter.update(cx, |input, _| {
+                input.set_on_change(move |text, _window, app| {
+                    let _ = weak.update(app, |shell, cx| {
+                        shell.state.sheet.filter = text.to_string();
+                        cx.notify();
+                    });
+                });
+            });
+        }
+
+        let craft_query =
+            cx.new(|cx| TextInput::new_state(cx, "", "Add a mod by its words, e.g. chaos res"));
+        {
+            let weak = weak.clone();
+            let services = services.clone();
+            craft_query.update(cx, |input, _| {
+                input.set_on_change(move |text, _window, app| {
+                    let _ = weak.update(app, |shell, cx| {
+                        shell.state.craft.query = text.to_string();
+                        cx.notify();
+                    });
+                    app::craft_search(&services, text.to_string());
+                });
+            });
+        }
+
+        let profile_name = cx.new(|cx| TextInput::new_state(cx, "", "Profile name"));
+        {
+            let weak_change = weak.clone();
+            let weak_submit = weak.clone();
+            let services = services.clone();
+            profile_name.update(cx, |input, _| {
+                input.set_on_change(move |text, _window, app| {
+                    let _ = weak_change.update(app, |shell, cx| {
+                        shell.state.craft.profile_name = text.to_string();
+                        cx.notify();
+                    });
+                });
+                input.set_on_submit(move |_text, _window, app| {
+                    let _ = weak_submit.update(app, |shell, cx| {
+                        shell.submit_profile(cx);
+                    });
+                    let _ = &services;
+                });
+            });
+        }
+
+        let _ = cx.entity();
         Self {
             state: RailState::default(),
             spec,
             services,
+            sheet_filter,
+            craft_query,
+            profile_name,
+            bound_inputs: HashMap::new(),
         }
     }
 
@@ -74,137 +134,98 @@ impl OverlayShell {
         &self.services
     }
 
-    fn apply_actions(
+    /// Rebuild the per-row bound text fields for the current price result.
+    pub(crate) fn rebuild_bound_inputs(&mut self, cx: &mut Context<Self>) {
+        self.bound_inputs.clear();
+        let weak = cx.entity().downgrade();
+        let rows: Vec<(String, String, bool, String)> = {
+            let mut rows = Vec::new();
+            for (idx, prop) in self.state.price.base_props.iter().enumerate() {
+                if !ui::view_model::is_range_prop(&prop.id) {
+                    continue;
+                }
+                let max_bound = ui::view_model::bound_kind(prop) == "max";
+                rows.push((
+                    format!("prop:{idx}"),
+                    prop.text.clone(),
+                    max_bound,
+                    if max_bound { prop.max.clone() } else { prop.min.clone() },
+                ));
+            }
+            for (idx, stat) in self.state.price.stats.iter().enumerate() {
+                let max_bound = stat.min.is_empty() && !stat.max.is_empty();
+                rows.push((
+                    format!("stat:{idx}"),
+                    stat.text.clone(),
+                    max_bound,
+                    if max_bound { stat.max.clone() } else { stat.min.clone() },
+                ));
+            }
+            rows
+        };
+        for (key, _text, max_bound, initial) in rows {
+            let weak = weak.clone();
+            let input = cx.new(|cx| TextInput::new_state(cx, initial, ""));
+            let is_stat = key.starts_with("stat:");
+            let idx: usize = key
+                .split_once(':')
+                .and_then(|(_, n)| n.parse().ok())
+                .unwrap_or(0);
+            input.update(cx, |input, _| {
+                input.set_on_change(move |text, _window, app| {
+                    let _ = weak.update(app, |shell, cx| {
+                        if is_stat {
+                            shell
+                                .state
+                                .price
+                                .set_stat_bound(idx, max_bound, text.to_string());
+                        } else {
+                            shell
+                                .state
+                                .price
+                                .set_prop_bound(idx, max_bound, text.to_string());
+                        }
+                        cx.notify();
+                    });
+                });
+            });
+            self.bound_inputs.insert(key, input);
+        }
+    }
+
+    pub(crate) fn apply_actions(
         &mut self,
         actions: impl IntoIterator<Item = Action>,
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
         let before = self.state.visible;
+        let mut rebuild_bounds = false;
         for action in actions {
+            if matches!(
+                action,
+                Action::PriceResult(_) | Action::SearchAgainResult { .. } | Action::RequeryResult(_)
+            ) {
+                rebuild_bounds = true;
+            }
+            if matches!(action, Action::PriceLoading(_)) {
+                self.bound_inputs.clear();
+            }
             self.state.apply(action);
+        }
+        if rebuild_bounds {
+            self.rebuild_bound_inputs(cx);
         }
         if self.state.visible != before {
             self.services
                 .visible
-                .store(self.state.visible, std::sync::atomic::Ordering::SeqCst);
+                .store(self.state.visible, Ordering::SeqCst);
             window.set_input_region(Some(&overlay_spec::input_region(
                 self.state.visible,
                 &self.spec,
             )));
         }
         cx.notify();
-    }
-}
-
-impl Render for OverlayShell {
-    fn render(&mut self, _window: &mut Window, _cx: &mut Context<Self>) -> impl IntoElement {
-        if !self.state.visible {
-            return div()
-                .size_full()
-                .bg(gpui::rgba(0x00000000))
-                .into_any_element();
-        }
-
-        let tools = Tool::ALL;
-
-        div()
-            .size_full()
-            .p(px(overlay_spec::FRAME_INSET))
-            .flex()
-            .bg(theme::rgb(theme::surfaces::PANEL))
-            .text_color(theme::rgb(theme::text::BODY))
-            .text_size(px(theme::type_scale::BODY_SIZE))
-            .font_weight(FontWeight::NORMAL)
-            .child(
-                div()
-                    .size_full()
-                    .flex()
-                    .border_1()
-                    .border_color(theme::rgb(theme::surfaces::BORDER_BASE))
-                    .child(
-                        div()
-                            .w(px(theme::layout::RAIL_WIDTH))
-                            .h_full()
-                            .flex()
-                            .flex_col()
-                            .bg(theme::rgb(theme::surfaces::CHROME))
-                            .border_r_1()
-                            .border_color(theme::rgb(theme::surfaces::BORDER_SUBTLE))
-                            .children(tools.into_iter().map(|tool| {
-                                let selected = tool == self.state.active_tool;
-                                div()
-                                    .px(px(4.0))
-                                    .py(px(8.0))
-                                    .text_size(px(11.0))
-                                    .text_color(if selected {
-                                        theme::rgb(theme::text::STRONG)
-                                    } else {
-                                        theme::rgb(theme::text::MUTED)
-                                    })
-                                    .child(tool.label())
-                            }))
-                            .child(div().flex_grow(1.0).child(
-                                div()
-                                    .px(px(4.0))
-                                    .py(px(8.0))
-                                    .text_size(px(11.0))
-                                    .text_color(theme::rgb(theme::text::MUTED))
-                                    .child("Hide"),
-                            )),
-                    )
-                    .child(
-                        div()
-                            .flex_grow(1.0)
-                            .flex()
-                            .flex_col()
-                            .child(
-                                div()
-                                    .w_full()
-                                    .py(px(10.0))
-                                    .flex()
-                                    .flex_col()
-                                    .items_center()
-                                    .bg(theme::rgb(theme::surfaces::INSET))
-                                    .border_b_1()
-                                    .border_color(theme::rgb(theme::surfaces::BORDER_BASE))
-                                    .child(
-                                        div()
-                                            .text_size(px(theme::type_scale::ITEM_NAME_SIZE))
-                                            .font_weight(FontWeight::BOLD)
-                                            .text_color(theme::rgb(theme::text::EMPHASIS))
-                                            .child("PoE2 Overlay"),
-                                    ),
-                            )
-                            .child(
-                                div()
-                                    .flex_grow(1.0)
-                                    .p(px(12.0))
-                                    .child(
-                                        div()
-                                            .text_color(theme::rgb(theme::text::MUTED))
-                                            .child(
-                                                "Nothing checked yet. Hover an item in the game and press Ctrl+Alt+D.",
-                                            ),
-                                    ),
-                            )
-                            .child(
-                                div()
-                                    .w_full()
-                                    .px(px(8.0))
-                                    .py(px(5.0))
-                                    .flex()
-                                    .gap(px(8.0))
-                                    .bg(theme::rgb(theme::surfaces::CHROME))
-                                    .border_t_1()
-                                    .border_color(theme::rgb(theme::surfaces::BORDER_SUBTLE))
-                                    .text_size(px(11.0))
-                                    .text_color(theme::rgb(theme::text::MUTED))
-                                    .child("No rates yet"),
-                            ),
-                    ),
-            )
-            .into_any_element()
     }
 }
 
@@ -221,6 +242,7 @@ pub fn run(args: impl IntoIterator<Item = String>) -> Result<(), Box<dyn std::er
             app::start_listener(services.clone())?;
 
             application().run(|cx: &mut App| {
+                cx.bind_keys(ui::text_input::key_bindings());
                 let spec = OverlaySpec::default();
                 let options: WindowOptions = spec.window_options(None, cx, false);
                 cx.open_window(options, move |window, cx| {
