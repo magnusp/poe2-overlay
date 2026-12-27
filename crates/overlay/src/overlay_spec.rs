@@ -128,6 +128,16 @@ impl OverlaySpec {
     }
 }
 
+/// Input region for the shell: empty while hidden so clicks pass through,
+/// the panel rectangles while visible.
+pub fn input_region(visible: bool, spec: &OverlaySpec) -> Vec<Bounds<Pixels>> {
+    if visible {
+        spec.input_rectangles()
+    } else {
+        Vec::new()
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -161,5 +171,12 @@ mod tests {
         assert_eq!(region.len(), 1);
         assert_eq!(region[0].origin, point(px(6.0), px(6.0)));
         assert_eq!(region[0].size, size(px(516.0), px(628.0)));
+    }
+
+    #[test]
+    fn hidden_lifecycle_input_region_is_empty() {
+        let spec = OverlaySpec::default();
+        assert!(input_region(false, &spec).is_empty());
+        assert_eq!(input_region(true, &spec), spec.input_rectangles());
     }
 }

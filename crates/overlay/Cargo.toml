@@ -16,8 +16,15 @@ name = "poe2-overlay"
 path = "src/main.rs"
 
 [dependencies]
+overlay-core = { path = "../overlay-core" }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
+tokio = { version = "1", features = ["rt-multi-thread", "time"] }
+
+[target.'cfg(target_os = "linux")'.dependencies]
+evdev = "0.12"
+x11-clipboard = "0.9"
+zbus = "5"
 
 [dependencies.gpui]
 version = "0.3.0"
