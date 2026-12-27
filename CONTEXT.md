@@ -62,7 +62,7 @@ game; colour never carries severity alone.
 _Avoid_: "price" for a waystone; "mod roll" for the danger flags.
 
 **Rail**:
-The overlay's layout: one 628×640 panel with a 58px tool rail on the left (Price,
+The overlay's layout: one 628×640 panel with a 108px tool rail on the left (Price,
 Craft, Sheet, Waystone, Regex), the active tool's header plate and body, and the
 status line at the bottom. Each tool keeps its last content while another is
 shown. Manual gate: visual contrast and layout parity over a bright game scene.

@@ -118,7 +118,7 @@ the font stacks degrade to system serifs without it.
 |---|---|---|
 | `layout.panel.width` | `628px` | Rail panel width |
 | `layout.panel.height` | `640px` | Rail panel height |
-| `layout.rail.width` | `58px` | left tool rail width |
+| `layout.rail.width` | `108px` | left tool rail width |
 | `shape.radius` | `0` | squared corners everywhere (PoE UI has no rounding; no pills) |
 | `stroke.hairline` | `1px` | frame border, outer keyline, focus and selection borders |
 | `decor.bracket.size` | `14px` | gilt corner brackets |

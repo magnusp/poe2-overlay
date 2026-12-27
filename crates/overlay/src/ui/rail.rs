@@ -2036,6 +2036,7 @@ impl Render for OverlayShell {
                 })
                 .font_family(smallcaps_font())
                 .text_size(px(11.0))
+                .whitespace_nowrap()
                 .cursor_pointer()
                 .child(tool.label())
                 .on_click(cx.listener(move |this, _, _, cx| {
@@ -2052,6 +2053,7 @@ impl Render for OverlayShell {
             .text_color(c(theme::text::MUTED))
             .font_family(smallcaps_font())
             .text_size(px(11.0))
+            .whitespace_nowrap()
             .cursor_pointer()
             .child("Hide")
             .on_click(cx.listener(|this, _, window, cx| {
