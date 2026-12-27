@@ -41,6 +41,7 @@ User-level and idempotent (re-run after a rebuild to refresh). It installs:
 | What | Where | Purpose |
 |---|---|---|
 | binary | `~/.local/bin/poe2-overlay` | the app (warm instance + flag forwarders) |
+| `io.olund.poe2overlay.desktop` | `~/.local/share/applications/` | app info for the XDG portal registry |
 | `poe2-overlay-pricecheck.desktop` | `~/.local/share/applications/` | `Exec=… --price-check` |
 | `poe2-overlay-hide.desktop` | `~/.local/share/applications/` | `Exec=… --hide` (panic dismiss) |
 | `poe2-overlay-runes.desktop` | `~/.local/share/applications/` | `Exec=… --runes` (price sheet) |

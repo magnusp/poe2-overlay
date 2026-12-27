@@ -25,11 +25,87 @@ pub fn app_id() -> AppID {
     APP_ID.parse().expect("valid desktop app id")
 }
 
+
+/// Minimal desktop entry content for the host app id. The portal registry
+/// resolves `<app-id>.desktop` in the XDG application directories.
+pub fn desktop_entry_contents(exec: &str) -> String {
+    format!(
+        "[Desktop Entry]\nType=Application\nName=PoE2 Overlay\nComment=Wayland Path of Exile 2 trade overlay\nExec=\"{exec}\"\nIcon={APP_ID}\nTerminal=false\nNoDisplay=true\nCategories=Utility;\nStartupWMClass={APP_ID}\n"
+    )
+}
+
+fn user_desktop_entry_path() -> Option<std::path::PathBuf> {
+    if let Some(data_home) = std::env::var_os("XDG_DATA_HOME") {
+        if !data_home.is_empty() {
+            return Some(
+                std::path::PathBuf::from(data_home)
+                    .join("applications")
+                    .join(format!("{APP_ID}.desktop")),
+            );
+        }
+    }
+    std::env::var_os("HOME").map(|home| {
+        std::path::PathBuf::from(home)
+            .join(".local/share/applications")
+            .join(format!("{APP_ID}.desktop"))
+    })
+}
+
+fn desktop_entry_exists() -> bool {
+    let mut dirs: Vec<std::path::PathBuf> = Vec::new();
+    if let Some(data_home) = std::env::var_os("XDG_DATA_HOME") {
+        dirs.push(std::path::PathBuf::from(data_home));
+    } else if let Some(home) = std::env::var_os("HOME") {
+        dirs.push(std::path::PathBuf::from(home).join(".local/share"));
+    }
+    if let Some(data_dirs) = std::env::var_os("XDG_DATA_DIRS") {
+        dirs.extend(std::env::split_paths(&data_dirs));
+    } else {
+        dirs.push(std::path::PathBuf::from("/usr/local/share"));
+        dirs.push(std::path::PathBuf::from("/usr/share"));
+    }
+    dirs.iter().any(|dir| {
+        dir.join("applications")
+            .join(format!("{APP_ID}.desktop"))
+            .is_file()
+    })
+}
+
+/// Ensure a desktop entry exists for the host app id so the portal can resolve
+/// app info. The installer ships the full entry; this is the fallback for a
+/// binary launched from a bare symlink.
+fn ensure_desktop_entry() {
+    if ashpd::is_sandboxed() || desktop_entry_exists() {
+        return;
+    }
+    let Some(path) = user_desktop_entry_path() else { return };
+    if let Some(parent) = path.parent() {
+        if let Err(error) = std::fs::create_dir_all(parent) {
+            eprintln!(
+                "[portal] could not create applications folder {} ({error})",
+                parent.display()
+            );
+            return;
+        }
+    }
+    let exec = std::env::current_exe()
+        .ok()
+        .and_then(|exe| exe.to_str().map(str::to_string))
+        .unwrap_or_else(|| "poe2-overlay".to_string());
+    if let Err(error) = std::fs::write(&path, desktop_entry_contents(&exec)) {
+        eprintln!(
+            "[portal] could not write desktop entry {} ({error})",
+            path.display()
+        );
+    }
+}
+
 /// Open a session-bus connection and register this unsandboxed host app with
 /// the portal registry so portals that require an app id accept requests on
 /// this connection. Registration is best-effort; portals that do not need it
 /// still work if the registry interface is missing.
 pub(crate) async fn connect_app() -> Result<Connection, ashpd::Error> {
+    ensure_desktop_entry();
     let connection = Connection::session().await?;
     if let Err(error) =
         register_host_app_with_connection(connection.clone(), app_id()).await
@@ -144,5 +220,17 @@ mod tests {
             assert!(flags.contains(&flag), "missing {flag}");
         }
         assert_eq!(flag_for_shortcut("unknown"), None);
+    }
+
+    #[test]
+    fn desktop_entry_is_named_for_the_app_id_and_has_required_fields() {
+        let entry = desktop_entry_contents("/usr/bin/poe2-overlay");
+        assert!(entry.starts_with("[Desktop Entry]\n"));
+        assert!(entry.contains("Type=Application\n"));
+        assert!(entry.contains("Name=PoE2 Overlay\n"));
+        assert!(entry.contains("Exec=\"/usr/bin/poe2-overlay\"\n"));
+        assert!(entry.contains("StartupWMClass=io.olund.poe2overlay\n"));
+        let path = user_desktop_entry_path().expect("a user data dir");
+        assert!(path.ends_with("applications/io.olund.poe2overlay.desktop"));
     }
 }

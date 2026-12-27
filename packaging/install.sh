@@ -23,10 +23,12 @@ if [[ "${1:-}" == "--dry-run" ]]; then
 fi
 
 REPO="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+DATA_HOME="${XDG_DATA_HOME:-$HOME/.local/share}"
+CONFIG_HOME="${XDG_CONFIG_HOME:-$HOME/.config}"
 BIN_DIR="$HOME/.local/bin"
-APP_DIR="$HOME/.local/share/applications"
-AUTOSTART_DIR="$HOME/.config/autostart"
-ICON_DIR="$HOME/.local/share/icons/hicolor/128x128/apps"
+APP_DIR="$DATA_HOME/applications"
+AUTOSTART_DIR="$CONFIG_HOME/autostart"
+ICON_DIR="$DATA_HOME/icons/hicolor/128x128/apps"
 BIN="$BIN_DIR/poe2-overlay"
 APPID="io.olund.poe2overlay"
 RELEASE_BIN="$REPO/target/release/poe2-overlay"
@@ -65,8 +67,22 @@ if [[ -f "$ICON_SRC" ]]; then
     run install -m644 "$ICON_SRC" "$ICON_DIR/$APPID.png"
 fi
 
-# 2. Standard XDG desktop action launchers + the autostart entry. Each action
-#    forwards its flag to the warm instance over the app's Unix socket.
+# 2. Standard XDG desktop entry for the app id (the portal registry resolves
+#    app info from <app-id>.desktop), action launchers + the autostart entry.
+#    Each action forwards its flag to the warm instance over the app's Unix
+#    socket.
+write_file "$APP_DIR/$APPID.desktop" <<DESKTOP
+[Desktop Entry]
+Type=Application
+Name=PoE2 Overlay
+Comment=Wayland Path of Exile 2 trade overlay
+Exec="$BIN"
+Icon=$APPID
+Terminal=false
+NoDisplay=true
+Categories=Utility;
+StartupWMClass=$APPID
+DESKTOP
 write_file "$APP_DIR/poe2-overlay-pricecheck.desktop" <<DESKTOP
 [Desktop Entry]
 Type=Application
