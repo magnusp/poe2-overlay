@@ -15,21 +15,24 @@ pub use platform::{SystemClipboard, WaylandClipboard};
 
 #[cfg(target_os = "linux")]
 mod platform {
-    use std::io::Write;
-    use std::process::{Command, Stdio};
+    use std::time::Duration;
 
     use super::{ClipboardRead, ClipboardWrite};
+    use crate::platform::process;
+
+    const READ_TIMEOUT: Duration = Duration::from_millis(250);
+    const WRITE_TIMEOUT: Duration = Duration::from_secs(2);
 
     /// Read the Wayland clipboard text via `wl-paste`.
     pub struct SystemClipboard;
 
     impl ClipboardRead for SystemClipboard {
         fn read(&self) -> String {
-            let Ok(out) = Command::new("wl-paste").output() else {
+            let Ok(output) = process::run("wl-paste", &[], None, READ_TIMEOUT) else {
                 return String::new();
             };
-            if out.status.success() {
-                String::from_utf8_lossy(&out.stdout).into_owned()
+            if output.status.success() {
+                String::from_utf8_lossy(&output.stdout).into_owned()
             } else {
                 String::new()
             }
@@ -48,22 +51,15 @@ mod platform {
 
     impl ClipboardWrite for WaylandClipboard {
         fn write(&self, text: &str) -> Result<(), String> {
-            let mut child = Command::new("wl-copy")
-                .stdin(Stdio::piped())
-                .spawn()
-                .map_err(|e| format!("wl-copy is unavailable ({e})"))?;
-            if let Some(mut stdin) = child.stdin.take() {
-                stdin
-                    .write_all(text.as_bytes())
-                    .map_err(|e| format!("could not write to wl-copy ({e})"))?;
-            }
-            let status = child
-                .wait()
-                .map_err(|e| format!("wl-copy failed ({e})"))?;
-            if status.success() {
+            let output = process::run("wl-copy", &[], Some(text.as_bytes()), WRITE_TIMEOUT)?;
+            if output.status.success() {
                 Ok(())
             } else {
-                Err(format!("wl-copy exited with {status}"))
+                Err(format!(
+                    "wl-copy exited with {}: {}",
+                    output.status,
+                    String::from_utf8_lossy(&output.stderr).trim()
+                ))
             }
         }
     }

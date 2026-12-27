@@ -212,6 +212,7 @@ pub fn run_read_tab(
     source: Result<&dyn TabCapture, &str>,
     emit: &mut dyn FnMut(Action),
 ) -> ReadTabResult {
+    eprintln!("[hotkey] read tab: requesting one capture");
     let result = read_tab_once(source);
     eprintln!(
         "[hotkey] read tab: {:?} {}x{} in {} ms",

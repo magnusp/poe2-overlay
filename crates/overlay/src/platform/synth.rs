@@ -74,16 +74,42 @@ mod platform {
         if !socket.exists() {
             return false;
         }
-        std::process::Command::new("ydotool")
+        let args: &[&str] = if advanced {
+            &["key", "29:1", "56:1", "46:1", "46:0", "56:0", "29:0"]
+        } else {
+            &["key", "29:1", "46:1", "46:0", "29:0"]
+        };
+        let output = std::process::Command::new("ydotool")
             .env("YDOTOOL_SOCKET", &socket)
-            .args(if advanced {
-                &["key", "29:1", "56:1", "46:1", "46:0", "56:0", "29:0"][..]
-            } else {
-                &["key", "29:1", "46:1", "46:0", "29:0"][..]
-            })
-            .status()
-            .map(|s| s.success())
-            .unwrap_or(false)
+            .args(args)
+            .stdin(std::process::Stdio::null())
+            .stdout(std::process::Stdio::null())
+            .stderr(std::process::Stdio::null())
+            .spawn();
+        // Run with a short timeout so a wedged ydotool daemon cannot hold the
+        // in-flight guard; fall back to our own uinput device on failure.
+        let Ok(mut child) = output else {
+            return false;
+        };
+        let deadline = std::time::Instant::now() + Duration::from_secs(2);
+        loop {
+            match child.try_wait() {
+                Ok(Some(status)) => return status.success(),
+                Ok(None) => {
+                    if std::time::Instant::now() >= deadline {
+                        let _ = child.kill();
+                        let _ = child.wait();
+                        return false;
+                    }
+                    thread::sleep(Duration::from_millis(10));
+                }
+                Err(_) => {
+                    let _ = child.kill();
+                    let _ = child.wait();
+                    return false;
+                }
+            }
+        }
     }
 
     fn synth_copy_evdev(synth: &Mutex<VirtualDevice>, advanced: bool) -> std::io::Result<()> {

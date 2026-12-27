@@ -133,6 +133,8 @@ fn file_uri_to_path(uri: &str) -> Result<PathBuf, String> {
 /// The XDG Desktop Portal screenshot implementation.
 #[cfg(target_os = "linux")]
 mod platform {
+    use std::time::Duration;
+
     use ashpd::desktop::screenshot::{AvailableTargets, ScreenshotOptions, ScreenshotProxy};
     use ashpd::Error as PortalError;
 
@@ -228,28 +230,39 @@ mod platform {
         /// back once to the v2-compatible screen capture. The portal's temporary
         /// PNG is read and deleted immediately.
         pub fn active_window(&self) -> Result<Frame, String> {
+            const CAPTURE_TIMEOUT: Duration = Duration::from_secs(15);
             smol::block_on(async {
-                let connection = crate::portal::connect_app()
-                    .await
-                    .map_err(|e| format!("No portal connection ({e})."))?;
-                let proxy = ScreenshotProxy::with_connection(connection)
-                    .await
-                    .map_err(|e| format!("No screenshot portal ({e})."))?;
-                let uri = match request_capture(&proxy, self.active_window).await {
-                    Ok(uri) => uri,
-                    Err(error) if self.active_window && should_fall_back(&error) => {
-                        eprintln!(
-                            "[capture] active-window capture failed ({error}); falling back to screen capture"
-                        );
-                        request_capture(&proxy, false)
-                            .await
-                            .map_err(|e| format!("The screenshot portal failed ({e})."))?
-                    }
-                    Err(error) => {
-                        return Err(format!("The screenshot portal failed ({error})."));
-                    }
+                let capture = async {
+                    let connection = crate::portal::connect_app()
+                        .await
+                        .map_err(|e| format!("No portal connection ({e})."))?;
+                    let proxy = ScreenshotProxy::with_connection(connection)
+                        .await
+                        .map_err(|e| format!("No screenshot portal ({e})."))?;
+                    let uri = match request_capture(&proxy, self.active_window).await {
+                        Ok(uri) => uri,
+                        Err(error) if self.active_window && should_fall_back(&error) => {
+                            eprintln!(
+                                "[capture] active-window capture failed ({error}); falling back to screen capture"
+                            );
+                            request_capture(&proxy, false)
+                                .await
+                                .map_err(|e| format!("The screenshot portal failed ({e})."))?
+                        }
+                        Err(error) => {
+                            return Err(format!("The screenshot portal failed ({error})."));
+                        }
+                    };
+                    decode_frame(&uri)
                 };
-                decode_frame(&uri)
+                let timeout = async {
+                    smol::Timer::after(CAPTURE_TIMEOUT).await;
+                    Err(format!(
+                        "The screenshot portal didn't answer within {}s. Dismiss any portal prompt and press the read-tab key again.",
+                        CAPTURE_TIMEOUT.as_secs()
+                    ))
+                };
+                smol::future::race(capture, timeout).await
             })
         }
     }

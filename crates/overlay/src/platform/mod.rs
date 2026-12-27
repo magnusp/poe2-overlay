@@ -5,6 +5,7 @@
 
 pub mod capture;
 pub mod clipboard;
+pub(crate) mod process;
 pub mod synth;
 
 pub use capture::{Capturer, Frame, ReadStatus, ReadTabResult, TabCapture, read_tab_once};
