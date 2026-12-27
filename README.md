@@ -61,7 +61,7 @@ group.
 ```bash
 sudo pacman -S --needed base-devel pkgconf wayland libxkbcommon fontconfig \
   freetype2 openssl wl-clipboard
-# Rust 1.101+ and Cargo. Optional: Fontin font (installer fetches it best-effort).
+# Rust 1.101+ and Cargo.
 ```
 
 ## Build, test and install
@@ -74,7 +74,7 @@ cargo clippy --workspace --all-targets -- -D warnings
 ```
 
 `packaging/install.sh` is user-level and idempotent; `--dry-run` prints what it
-would write. Full runbook — `/dev/uinput`, portal shortcuts, Fontin, troubleshooting,
+would write. Full runbook — `/dev/uinput`, portal shortcuts, troubleshooting,
 uninstall — is in **`docs/INSTALL.md`**. `mise run compile` and `mise run test`
 wrap the workspace build/test commands.
 

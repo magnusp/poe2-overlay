@@ -97,8 +97,8 @@ Severity is always written out; colour only repeats it.
 
 | Token | Value | Role |
 |---|---|---|
-| `font.body` | `Fontin, "Palatino Linotype", Palatino, Georgia, serif` | body text and numbers |
-| `font.smallcaps` | `"Fontin SmallCaps", Fontin, "Palatino Linotype", Palatino, Georgia, serif` | labels, section titles, tabs, buttons, severity tags, unit letters |
+| `font.body` | `"Palatino Linotype", Palatino, Georgia, "Liberation Serif", "DejaVu Serif", serif` | body text and numbers |
+| `font.smallcaps` | `"Palatino Linotype", Palatino, Georgia, "Liberation Serif", "DejaVu Serif", serif` | labels, section titles, tabs, buttons, severity tags, unit letters |
 | `font.mono` | `JetBrains Mono, monospace` | regex patterns only |
 | `font.size.body` | `15px` | body text |
 | `font.line-height.body` | `1.4` | body text |
@@ -107,10 +107,8 @@ Severity is always written out; colour only repeats it.
 | `font.weight.regular` | `400` | regular text |
 | `font.weight.bold` | `700` | names, verdict, prices, emphasis |
 
-Use tabular lining numbers for body text. Fontin ships 400/700 only — never use 500/600.
-Fontin is the game's own typeface and is **not redistributable**, so
-`packaging/install.sh` fetches it from exljbris into `~/.local/share/fonts/fontin/`;
-the font stacks degrade to system serifs without it.
+Use tabular lining numbers for body text. Use weights 400/700 only. The font
+stacks use system-installed serif faces; no font is bundled or downloaded.
 
 ### Shape, stroke, and layout
 

@@ -50,9 +50,9 @@ pub mod danger {
 
 /// Font stacks.
 pub mod fonts {
-    pub const BODY: &str = "Fontin, \"Palatino Linotype\", Palatino, Georgia, serif";
+    pub const BODY: &str = "\"Palatino Linotype\", Palatino, Georgia, \"Liberation Serif\", \"DejaVu Serif\", serif";
     pub const SMALLCAPS: &str =
-        "\"Fontin SmallCaps\", Fontin, \"Palatino Linotype\", Palatino, Georgia, serif";
+        "\"Palatino Linotype\", Palatino, Georgia, \"Liberation Serif\", \"DejaVu Serif\", serif";
     pub const MONO: &str = "JetBrains Mono, monospace";
 }
 
@@ -138,11 +138,11 @@ mod tests {
     fn typography_tokens_match_design() {
         assert_eq!(
             fonts::BODY,
-            "Fontin, \"Palatino Linotype\", Palatino, Georgia, serif"
+            "\"Palatino Linotype\", Palatino, Georgia, \"Liberation Serif\", \"DejaVu Serif\", serif"
         );
         assert_eq!(
             fonts::SMALLCAPS,
-            "\"Fontin SmallCaps\", Fontin, \"Palatino Linotype\", Palatino, Georgia, serif"
+            "\"Palatino Linotype\", Palatino, Georgia, \"Liberation Serif\", \"DejaVu Serif\", serif"
         );
         assert_eq!(fonts::MONO, "JetBrains Mono, monospace");
         assert_eq!(type_scale::BODY_SIZE, 15.0);

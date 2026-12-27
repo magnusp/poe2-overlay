@@ -57,11 +57,6 @@ are `Ctrl+Alt+D` price-check, `Ctrl+Alt+E` craft-check, `Ctrl+Alt+F` price sheet
 `Ctrl+Alt+X` hide. If the portal is unavailable, bind the installed
 .desktop launchers in your desktop's shortcut settings.
 
-The installer also fetches **Fontin** (exljbris, PoE's UI typeface) into
-`~/.local/share/fonts/fontin/` — free for personal and commercial *use* but not
-redistributable, so it is downloaded from the author's site rather than shipped in this
-repo. Purely cosmetic: the theme falls back to system serifs when absent.
-
 **Why autostart matters:** shortcut activations and desktop launchers forward their flag
 to the *already-running* warm instance over `$XDG_RUNTIME_DIR/poe2-overlay.sock`. The XDG
 autostart entry provides that warm instance. Starting an action with no warm instance

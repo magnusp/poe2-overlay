@@ -23,11 +23,11 @@ fn c(hex: u32) -> gpui::Rgba {
 }
 
 fn body_font() -> SharedString {
-    "Fontin".into()
+    "DejaVu Serif".into()
 }
 
 fn smallcaps_font() -> SharedString {
-    "Fontin SmallCaps".into()
+    "DejaVu Serif".into()
 }
 
 fn mono_font() -> SharedString {

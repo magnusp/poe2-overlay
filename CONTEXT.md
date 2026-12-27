@@ -127,7 +127,6 @@ These remain manual checks rather than deterministic tests:
 - Click-through outside the panel over the game.
 - Wayland clipboard read/write (`wl-paste`/`wl-copy`) and paste under Proton on
   Wayland.
-- Fontin availability and fallback to system serifs.
 - Visual contrast (body text at least 4.5:1 on the panel; busy dim 45% excepted)
   and reduced-motion behavior in the live compositor.
 - In-game smoke of every hotkey and all five tools on the live compositor/Proton,

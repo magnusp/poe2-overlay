@@ -153,29 +153,6 @@ else
     echo "    sudo udevadm control --reload-rules && sudo udevadm trigger"
 fi
 
-# 4. Fontin — the PoE UI typeface the overlay's theme prefers (free for personal and
-#    commercial USE, but not redistributable, so it can't ship in this repo; fetched
-#    best-effort from the author's site instead). The theme falls back to system
-#    serifs when absent, so failure here is cosmetic only.
-FONT_DIR="$HOME/.local/share/fonts/fontin"
-if [[ -f "$FONT_DIR/Fontin-Regular.ttf" ]]; then
-    echo "✓ Fontin already installed → $FONT_DIR"
-elif [[ "$DRY_RUN" == "1" ]]; then
-    echo "[dry-run] would fetch Fontin into $FONT_DIR"
-elif command -v curl >/dev/null && command -v unzip >/dev/null; then
-    tmp_zip="$(mktemp "${TMPDIR:-/tmp}/fontin_pc.XXXXXX.zip")"
-    if curl -fsL --max-time 30 -o "$tmp_zip" "https://www.exljbris.com/dl/fontin2_pc.zip" 2>/dev/null; then
-        mkdir -p "$FONT_DIR"
-        unzip -o -q "$tmp_zip" -d "$FONT_DIR" && fc-cache -f "$FONT_DIR" >/dev/null
-        echo "✓ Installed Fontin (exljbris, free) → $FONT_DIR"
-    else
-        echo "! Could not fetch Fontin (offline?) — overlay falls back to system serifs."
-    fi
-    rm -f "$tmp_zip"
-else
-    echo "! curl/unzip missing — skipping Fontin; overlay falls back to system serifs."
-fi
-
 echo
 echo "Almost done. Global shortcuts are registered by the warm instance through the"
 echo "XDG Desktop Portal (GlobalShortcuts) on first launch; your desktop may ask you"
