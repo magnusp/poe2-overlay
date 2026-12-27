@@ -10,10 +10,34 @@ use std::sync::Arc;
 
 use ashpd::desktop::global_shortcuts::{BindShortcutsOptions, GlobalShortcuts, NewShortcut};
 use ashpd::desktop::CreateSessionOptions;
+use ashpd::zbus::Connection;
+use ashpd::{register_host_app_with_connection, AppID};
 use futures_util::StreamExt;
 
 use crate::app::{self, Services};
 use crate::cli::Flag;
+
+/// Desktop application id registered with the host portal.
+pub const APP_ID: &str = "io.olund.poe2overlay";
+
+/// Parse the app id for portal host registration.
+pub fn app_id() -> AppID {
+    APP_ID.parse().expect("valid desktop app id")
+}
+
+/// Open a session-bus connection and register this unsandboxed host app with
+/// the portal registry so portals that require an app id accept requests on
+/// this connection. Registration is best-effort; portals that do not need it
+/// still work if the registry interface is missing.
+pub(crate) async fn connect_app() -> Result<Connection, ashpd::Error> {
+    let connection = Connection::session().await?;
+    if let Err(error) =
+        register_host_app_with_connection(connection.clone(), app_id()).await
+    {
+        eprintln!("[portal] host app registration unavailable ({error})");
+    }
+    Ok(connection)
+}
 
 /// Shortcut id, description and preferred trigger for each action.
 pub const SHORTCUTS: &[(&str, &str, &str, Flag)] = &[
@@ -70,7 +94,8 @@ pub fn start(services: Arc<Services>) {
 }
 
 async fn register_and_listen(services: Arc<Services>) -> Result<(), ashpd::Error> {
-    let portal = GlobalShortcuts::new().await?;
+    let connection = connect_app().await?;
+    let portal = GlobalShortcuts::with_connection(connection).await?;
     let session = portal
         .create_session(CreateSessionOptions::default())
         .await?;

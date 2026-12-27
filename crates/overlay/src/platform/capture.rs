@@ -193,7 +193,10 @@ mod platform {
         /// remember whether the v3 active-window target is available.
         pub fn probe() -> Result<Capturer, String> {
             smol::block_on(async {
-                let proxy = ScreenshotProxy::new().await.map_err(|error| {
+                let connection = crate::portal::connect_app().await.map_err(|error| {
+                    format!("Could not connect to the desktop portal ({error}).")
+                })?;
+                let proxy = ScreenshotProxy::with_connection(connection).await.map_err(|error| {
                     format!(
                         "Screen capture needs an XDG Desktop Portal Screenshot interface, which didn't answer ({error})."
                     )
@@ -226,7 +229,10 @@ mod platform {
         /// PNG is read and deleted immediately.
         pub fn active_window(&self) -> Result<Frame, String> {
             smol::block_on(async {
-                let proxy = ScreenshotProxy::new()
+                let connection = crate::portal::connect_app()
+                    .await
+                    .map_err(|e| format!("No portal connection ({e})."))?;
+                let proxy = ScreenshotProxy::with_connection(connection)
                     .await
                     .map_err(|e| format!("No screenshot portal ({e})."))?;
                 let uri = match request_capture(&proxy, self.active_window).await {
