@@ -3,7 +3,8 @@
 The overlay borrows PoE2's item-tooltip vocabulary so it reads as part of the game,
 not a desktop app. This document defines toolkit-agnostic design tokens and the
 component shapes; the gpui implementation maps these tokens to its own theme types.
-No token depends on CSS, a webview, or a particular UI framework.
+No token depends on CSS, a webview, or a particular UI framework; the gpui shell
+maps every token in `crates/overlay/src/ui/theme.rs`.
 
 ## Design principles
 

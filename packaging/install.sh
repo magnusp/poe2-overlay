@@ -1,21 +1,26 @@
 #!/usr/bin/env bash
-# poe2-overlay installer — KDE Plasma 6 Wayland (T6).
+# poe2-overlay installer — Wayland desktop (XDG portal integration).
 #
-# User-level and idempotent: re-run after a rebuild to refresh the binary + config.
-# It writes only to your home (~/.local, ~/.config); the one privileged step (a
-# /dev/uinput udev rule, only if your session ACL doesn't already grant access) is
-# PRINTED for you to run, never executed here.
+# User-level and idempotent: re-run after a rebuild to refresh the binary and
+# desktop entries. It writes only to your home (~/.local, ~/.config); the one
+# privileged step (a /dev/uinput udev rule, only if your session ACL doesn't
+# already grant access) is PRINTED for you to run, never executed here.
 #
 # It installs:
-#   - the built binary           -> ~/.local/bin/poe2-overlay
-#   - five action launchers      -> ~/.local/share/applications/poe2-overlay-{pricecheck,hide,runes,craft,readtab}.desktop
-#   - an autostart entry         -> ~/.config/autostart/poe2-overlay.desktop  (warm instance)
-#   - five KWin global shortcuts -> kglobalshortcutsrc  (Ctrl+Alt+D / X / F / E / R)
+#   - the built binary         -> ~/.local/bin/poe2-overlay
+#   - action launchers         -> ~/.local/share/applications/poe2-overlay-*.desktop
+#   - an XDG autostart entry   -> ~/.config/autostart/poe2-overlay.desktop (warm instance)
+#   - the app icon             -> ~/.local/share/icons/hicolor/128x128/apps/
 #
-# Keys are overridable: POE2_PRICECHECK_KEY / POE2_HIDE_KEY / POE2_RUNES_KEY / POE2_CRAFT_KEY /
-# POE2_READTAB_KEY (KDE syntax). Never bind Ctrl+Alt+C: the craft check sends it to the game
-# (advanced copy).
+# Global shortcuts are registered by the warm instance through the XDG Desktop
+# Portal org.freedesktop.portal.GlobalShortcuts on first launch; the installer
+# never edits desktop-specific shortcut files.
 set -euo pipefail
+
+DRY_RUN="${POE2_OVERLAY_DRY_RUN:-0}"
+if [[ "${1:-}" == "--dry-run" ]]; then
+    DRY_RUN=1
+fi
 
 REPO="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 BIN_DIR="$HOME/.local/bin"
@@ -24,38 +29,45 @@ AUTOSTART_DIR="$HOME/.config/autostart"
 ICON_DIR="$HOME/.local/share/icons/hicolor/128x128/apps"
 BIN="$BIN_DIR/poe2-overlay"
 APPID="io.olund.poe2overlay"
-PRICE_KEY="${POE2_PRICECHECK_KEY:-Ctrl+Alt+D}"
-HIDE_KEY="${POE2_HIDE_KEY:-Ctrl+Alt+X}"
-RUNES_KEY="${POE2_RUNES_KEY:-Ctrl+Alt+F}"
-CRAFT_KEY="${POE2_CRAFT_KEY:-Ctrl+Alt+E}"
-READTAB_KEY="${POE2_READTAB_KEY:-Ctrl+Alt+R}"
-# main.rs sets these in-process too; the launcher exports them as belt-and-suspenders
-# so the GTK/WebKit backend is correct however the process is started (see ADR-0001).
-WAYLAND_ENV="env GDK_BACKEND=wayland"
+RELEASE_BIN="$REPO/target/release/poe2-overlay"
+ICON_SRC="$REPO/crates/overlay/assets/128x128.png"
 
-mkdir -p "$BIN_DIR" "$APP_DIR" "$AUTOSTART_DIR" "$ICON_DIR"
+run() {
+    if [[ "$DRY_RUN" == "1" ]]; then
+        printf '[dry-run] %s\n' "$*"
+    else
+        "$@"
+    fi
+}
 
-# 1. Install the built artifact. Prefer the bare release binary for a local install —
-#    it's ~5x smaller and starts instantly (the AppImage adds mount/AppRun latency to
-#    every flag-forwarder spawn) and uses the system WebKit we built against. The
-#    AppImage is the portable/distribution artifact; fall back to it if that's all there is.
-RELEASE_BIN="$REPO/src-tauri/target/release/poe2-overlay"
-APPIMAGE="$(ls -t "$REPO"/src-tauri/target/release/bundle/appimage/*.AppImage 2>/dev/null | head -1 || true)"
-if [[ -x "$RELEASE_BIN" ]]; then
-    install -m755 "$RELEASE_BIN" "$BIN"
-    echo "✓ Installed binary    → $BIN"
-elif [[ -n "$APPIMAGE" ]]; then
-    install -m755 "$APPIMAGE" "$BIN"
-    echo "✓ Installed AppImage  → $BIN"
-else
-    echo "✗ No build found. Build first:  npm run tauri:build   (or: cargo build --release -p poe2-overlay)" >&2
+write_file() {
+    local path="$1"
+    if [[ "$DRY_RUN" == "1" ]]; then
+        printf '[dry-run] write %s\n' "$path"
+        cat >/dev/null
+    else
+        mkdir -p "$(dirname "$path")"
+        cat >"$path"
+    fi
+}
+
+if [[ ! -x "$RELEASE_BIN" ]]; then
+    echo "✗ No build found at $RELEASE_BIN. Build first: cargo build --release -p poe2-overlay" >&2
     exit 1
 fi
-[[ -f "$REPO/src-tauri/icons/128x128.png" ]] && install -m644 "$REPO/src-tauri/icons/128x128.png" "$ICON_DIR/$APPID.png"
 
-# 2. Action launchers (forward a flag to the already-running warm instance and exit)
-#    + the autostart entry (the warm instance itself — no flag).
-cat > "$APP_DIR/poe2-overlay-pricecheck.desktop" <<EOF
+run mkdir -p "$BIN_DIR" "$APP_DIR" "$AUTOSTART_DIR" "$ICON_DIR"
+
+# 1. Install the built artifact and icon.
+run install -m755 "$RELEASE_BIN" "$BIN"
+echo "✓ Installed binary    → $BIN"
+if [[ -f "$ICON_SRC" ]]; then
+    run install -m644 "$ICON_SRC" "$ICON_DIR/$APPID.png"
+fi
+
+# 2. Standard XDG desktop action launchers + the autostart entry. Each action
+#    forwards its flag to the warm instance over the app's Unix socket.
+write_file "$APP_DIR/poe2-overlay-pricecheck.desktop" <<DESKTOP
 [Desktop Entry]
 Type=Application
 Name=PoE2 Overlay Price Check
@@ -64,8 +76,8 @@ Exec="$BIN" --price-check
 Icon=$APPID
 Terminal=false
 NoDisplay=true
-EOF
-cat > "$APP_DIR/poe2-overlay-hide.desktop" <<EOF
+DESKTOP
+write_file "$APP_DIR/poe2-overlay-hide.desktop" <<DESKTOP
 [Desktop Entry]
 Type=Application
 Name=PoE2 Overlay Hide
@@ -74,18 +86,18 @@ Exec="$BIN" --hide
 Icon=$APPID
 Terminal=false
 NoDisplay=true
-EOF
-cat > "$APP_DIR/poe2-overlay-runes.desktop" <<EOF
+DESKTOP
+write_file "$APP_DIR/poe2-overlay-runes.desktop" <<DESKTOP
 [Desktop Entry]
 Type=Application
-Name=PoE2 Overlay Rune Prices
-Comment=Show the rune price sheet (forwards --runes to the running overlay)
+Name=PoE2 Overlay Price Sheet
+Comment=Show the price sheet (forwards --runes to the running overlay)
 Exec="$BIN" --runes
 Icon=$APPID
 Terminal=false
 NoDisplay=true
-EOF
-cat > "$APP_DIR/poe2-overlay-craft.desktop" <<EOF
+DESKTOP
+write_file "$APP_DIR/poe2-overlay-craft.desktop" <<DESKTOP
 [Desktop Entry]
 Type=Application
 Name=PoE2 Overlay Craft Check
@@ -94,8 +106,8 @@ Exec="$BIN" --craft-check
 Icon=$APPID
 Terminal=false
 NoDisplay=true
-EOF
-cat > "$APP_DIR/poe2-overlay-readtab.desktop" <<EOF
+DESKTOP
+write_file "$APP_DIR/poe2-overlay-readtab.desktop" <<DESKTOP
 [Desktop Entry]
 Type=Application
 Name=PoE2 Overlay Read Tab
@@ -104,33 +116,25 @@ Exec="$BIN" --read-tab
 Icon=$APPID
 Terminal=false
 NoDisplay=true
-EOF
-cat > "$AUTOSTART_DIR/poe2-overlay.desktop" <<EOF
+DESKTOP
+write_file "$AUTOSTART_DIR/poe2-overlay.desktop" <<DESKTOP
 [Desktop Entry]
 Type=Application
 Name=PoE2 Overlay
-Comment=Warm PoE2 trade overlay (starts hidden; price-check shows it via Ctrl+Alt+D)
-Exec=$WAYLAND_ENV "$BIN"
+Comment=Warm PoE2 trade overlay (starts hidden; actions show it)
+Exec="$BIN"
 Icon=$APPID
 Terminal=false
 X-GNOME-Autostart-enabled=true
-EOF
-echo "✓ Wrote launchers + autostart in $APP_DIR / $AUTOSTART_DIR"
+DESKTOP
+echo "✓ Wrote XDG launchers + autostart in $APP_DIR / $AUTOSTART_DIR"
 
-# 3. Register the KWin global shortcuts (the .desktop files own the keys, per ADR-0002).
-kwriteconfig6 --file kglobalshortcutsrc --group services --group poe2-overlay-pricecheck.desktop --key _launch "$PRICE_KEY"
-kwriteconfig6 --file kglobalshortcutsrc --group services --group poe2-overlay-hide.desktop --key _launch "$HIDE_KEY"
-kwriteconfig6 --file kglobalshortcutsrc --group services --group poe2-overlay-runes.desktop --key _launch "$RUNES_KEY"
-kwriteconfig6 --file kglobalshortcutsrc --group services --group poe2-overlay-craft.desktop --key _launch "$CRAFT_KEY"
-kwriteconfig6 --file kglobalshortcutsrc --group services --group poe2-overlay-readtab.desktop --key _launch "$READTAB_KEY"
-echo "✓ Registered shortcuts: price-check=$PRICE_KEY  hide=$HIDE_KEY  runes=$RUNES_KEY  craft=$CRAFT_KEY  read-tab=$READTAB_KEY"
+# Refresh the desktop entry database when the helper is present (generic XDG).
+if [[ "$DRY_RUN" != "1" ]] && command -v update-desktop-database >/dev/null 2>&1; then
+    update-desktop-database "$APP_DIR" >/dev/null 2>&1 || true
+fi
 
-# The T8 regex cheat-sheet is disabled (its old Ctrl+Alt+F key now opens the rune sheet) —
-# clean up a prior install's launcher + shortcut (idempotent; no-op if never installed).
-rm -f "$APP_DIR/poe2-overlay-regex.desktop"
-kwriteconfig6 --file kglobalshortcutsrc --group services --group poe2-overlay-regex.desktop --key _launch --delete 2>/dev/null || true
-
-# 4. /dev/uinput access (needed for the Ctrl+C synth; ADR-0002 — no `input` group on
+# 3. /dev/uinput access (needed for the Ctrl+C synth; ADR-0002 — no `input` group on
 #    this machine, the session ACL grants it). Only print the privileged fix if missing.
 if [[ -w /dev/uinput ]]; then
     echo "✓ /dev/uinput is writable (session ACL) — item-copy synth ready."
@@ -138,35 +142,37 @@ else
     echo "! /dev/uinput is NOT writable. Install the udev rule yourself (needs sudo):"
     echo "    sudo install -m644 $REPO/packaging/99-poe2-overlay-uinput.rules /etc/udev/rules.d/"
     echo "    sudo udevadm control --reload-rules && sudo udevadm trigger"
-    echo "  (or: sudo usermod -aG input \$USER, then re-login)"
 fi
 
-# 5. Fontin — the PoE UI typeface the overlay's theme prefers (free for personal and
+# 4. Fontin — the PoE UI typeface the overlay's theme prefers (free for personal and
 #    commercial USE, but not redistributable, so it can't ship in this repo; fetched
-#    best-effort from the author's site instead). The CSS falls back to system serifs
-#    when absent, so failure here is cosmetic only.
+#    best-effort from the author's site instead). The theme falls back to system
+#    serifs when absent, so failure here is cosmetic only.
 FONT_DIR="$HOME/.local/share/fonts/fontin"
 if [[ -f "$FONT_DIR/Fontin-Regular.ttf" ]]; then
     echo "✓ Fontin already installed → $FONT_DIR"
+elif [[ "$DRY_RUN" == "1" ]]; then
+    echo "[dry-run] would fetch Fontin into $FONT_DIR"
 elif command -v curl >/dev/null && command -v unzip >/dev/null; then
-    if curl -fsL --max-time 30 -o /tmp/fontin_pc.zip "https://www.exljbris.com/dl/fontin2_pc.zip" 2>/dev/null; then
+    tmp_zip="$(mktemp "${TMPDIR:-/tmp}/fontin_pc.XXXXXX.zip")"
+    if curl -fsL --max-time 30 -o "$tmp_zip" "https://www.exljbris.com/dl/fontin2_pc.zip" 2>/dev/null; then
         mkdir -p "$FONT_DIR"
-        unzip -o -q /tmp/fontin_pc.zip -d "$FONT_DIR" && fc-cache -f "$FONT_DIR" >/dev/null
-        rm -f /tmp/fontin_pc.zip
+        unzip -o -q "$tmp_zip" -d "$FONT_DIR" && fc-cache -f "$FONT_DIR" >/dev/null
         echo "✓ Installed Fontin (exljbris, free) → $FONT_DIR"
     else
         echo "! Could not fetch Fontin (offline?) — overlay falls back to system serifs."
     fi
+    rm -f "$tmp_zip"
 else
     echo "! curl/unzip missing — skipping Fontin; overlay falls back to system serifs."
 fi
 
 echo
-echo "Almost done. Two things KDE needs:"
-echo "  1. Log out and back in (or restart the session) so kglobalacceld picks up the"
-echo "     new shortcuts AND the overlay autostarts warm. The shortcuts will NOT fire"
-echo "     until kglobalacceld reloads — a fresh login is the reliable way."
-echo "  2. Start it now without relogging (optional):  $WAYLAND_ENV $BIN &"
-echo
-echo "Then in-game: hover an item + $PRICE_KEY to price-check, $CRAFT_KEY to judge it for crafting;"
-echo "$READTAB_KEY with a stash tab open to capture it; $RUNES_KEY for rune prices; $HIDE_KEY to hide."
+echo "Almost done. Global shortcuts are registered by the warm instance through the"
+echo "XDG Desktop Portal (GlobalShortcuts) on first launch; your desktop may ask you"
+echo "to confirm them, and you can change them in the desktop's shortcut settings."
+echo "  1. Log out and back in so the autostart entry starts the warm instance, or"
+echo "     start it now:  $BIN &"
+echo "  2. In-game: Ctrl+Alt+D price-checks (waystones danger-check), Ctrl+Alt+E judges"
+echo "     for crafting, Ctrl+Alt+R captures the stash tab, Ctrl+Alt+F opens the price"
+echo "     sheet, Ctrl+Alt+X hides the overlay."

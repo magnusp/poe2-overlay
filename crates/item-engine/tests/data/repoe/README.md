@@ -5,7 +5,7 @@ Cut from RePoE-fork's PoE2 export, game version 1.0.0.2.4
 Grinding Gear Games. These are test inputs for the mod-table converter and the item state, not data
 the engine ships: the app downloads the full files.
 
-The four files are one consistent subset around item fixtures in `src-tauri/src/trade/fixtures/`,
+The four files are one consistent subset around item fixtures in `crates/overlay-core/src/trade/fixtures/`,
 plus one ring base:
 
 | Class (`Item Class:`) | `item_classes` key | Base | Case |

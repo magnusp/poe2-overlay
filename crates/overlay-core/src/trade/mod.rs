@@ -11,7 +11,7 @@
 //! lines to trade2 stat ids ([`stats::StatMapper`]) and item names to base types
 //! ([`stats::ItemMapper`]); [`ninja`] does the bulk path; [`gear`] builds and runs
 //! the trade2 search+fetch. [`Pricing`] is the warm-client + cache state held in
-//! Tauri state and drives [`Pricing::price`].
+//! application state and drives [`Pricing::price`].
 
 mod exchange;
 mod gear;
@@ -595,7 +595,7 @@ fn fresh<T>(slot: &Option<(Instant, T)>, ttl: Duration) -> bool {
 
 // --- Pricing state ---------------------------------------------------------
 
-/// Warm-client pricing state, stored in Tauri state via `app.manage(Pricing::new())`
+/// Warm-client pricing state, shared by the warm app instance
 /// and shared by every price check (ADR-0004).
 pub struct Pricing {
     client: reqwest::Client,

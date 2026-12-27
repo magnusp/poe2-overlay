@@ -489,7 +489,7 @@ fn why_text(why: Why) -> &'static str {
     }
 }
 
-// --- State: the wish lists and the last copy (Tauri state) ---------------------------
+// --- State: the wish lists and the last copy (shared app state) ----------------------
 
 /// The wish lists, saved as `wish-lists.json` in the app data folder (plan 0005 T4), and
 /// the last copy checked, which every list edit judges again.

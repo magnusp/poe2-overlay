@@ -10,6 +10,7 @@ pub mod flow;
 pub mod ipc;
 pub mod overlay_spec;
 pub mod platform;
+pub mod portal;
 pub mod state;
 pub mod ui;
 
@@ -240,6 +241,7 @@ pub fn run(args: impl IntoIterator<Item = String>) -> Result<(), Box<dyn std::er
             let (tx, rx) = mpsc::channel();
             let services = app::build_services(tx);
             app::start_listener(services.clone())?;
+            portal::start(services.clone());
 
             application().run(|cx: &mut App| {
                 cx.bind_keys(ui::text_input::key_bindings());

@@ -57,6 +57,8 @@ of work.
   scene.
 - **Never fight the game:** no idle keyboard capture, no full-output input traps, no
   decoration that costs frame time.
+- **Build:** Cargo only; the app is one Rust gpui binary with no Node/npm,
+  WebKit, GTK or legacy shell in the workspace.
 - **Accessibility:** body text at least 4.5:1 on the panel (only the brief busy dim
   on prices about to be replaced), danger severity never colour-only, reduced motion
   honoured.

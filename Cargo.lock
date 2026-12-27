@@ -3864,12 +3864,15 @@ dependencies = [
 name = "poe2-overlay"
 version = "0.1.0"
 dependencies = [
+ "ashpd 0.14.3",
  "evdev",
+ "futures-util",
  "gpui",
  "gpui_platform",
  "overlay-core",
  "serde",
  "serde_json",
+ "smol",
  "tokio",
  "x11-clipboard",
  "zbus 5.19.0",

@@ -1,7 +1,7 @@
 //! Mod-table cache and download glue for the Craft tool.
 //!
 //! All filesystem paths are injected: the app passes its cache folder and the
-//! shopkeeper (Tauri state, gpui state) logs and stores the resulting table.
+//! app (gpui state) logs and stores the resulting table.
 //! The portable item-engine crate owns the on-disk shape and the conversion.
 
 use std::path::Path;
