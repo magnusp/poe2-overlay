@@ -35,3 +35,6 @@ eval-pathoftrading/
 
 # Local work plans (not version controlled)
 docs/plans/
+
+# Per-user local agent notes
+AGENTS.local.md
