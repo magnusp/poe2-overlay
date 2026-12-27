@@ -18,8 +18,9 @@ pub const PANEL_SIZE: Size<Pixels> = Size {
     height: px(layout::PANEL_HEIGHT),
 };
 
-/// Transparent margin around the framed panel, in logical pixels.
-pub const FRAME_INSET: f32 = 6.0;
+/// Inset of the framed panel inside the surface. The frame fills the full
+/// 528×640 surface, so there is no outer transparent margin.
+pub const FRAME_INSET: f32 = 0.0;
 
 /// The layer-shell surface the overlay opens.
 #[derive(Debug, Clone, PartialEq)]
@@ -117,9 +118,9 @@ impl OverlaySpec {
 
     /// Pointer-input rectangles in window coordinates.
     ///
-    /// The outer frame inset is transparent padding; only the framed panel
-    /// receives pointer input. Everything outside these rectangles passes
-    /// through to the game.
+    /// Pointer-input rectangles. The frame fills the surface, so the whole
+    /// bounded panel receives pointer input; everything outside the surface
+    /// still passes through to the game.
     pub fn input_rectangles(&self) -> Vec<Bounds<Pixels>> {
         let inset = px(FRAME_INSET);
         let width = px((self.width - 2.0 * FRAME_INSET).max(1.0));
@@ -169,8 +170,8 @@ mod tests {
         assert!(bounds.width < px(1920.0) && bounds.height < px(1080.0));
         let region = spec.input_rectangles();
         assert_eq!(region.len(), 1);
-        assert_eq!(region[0].origin, point(px(6.0), px(6.0)));
-        assert_eq!(region[0].size, size(px(516.0), px(628.0)));
+        assert_eq!(region[0].origin, point(px(0.0), px(0.0)));
+        assert_eq!(region[0].size, size(px(528.0), px(640.0)));
     }
 
     #[test]
