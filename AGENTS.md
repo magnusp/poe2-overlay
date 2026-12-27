@@ -14,12 +14,25 @@ GitHub Discussions are the plan of record. GitHub Issues are the executable unit
 of work.
 
 - **Plan:** keep each plan in a GitHub Discussion, never in repo files (`docs/plans/`
-  is not a plan store).
+  is not a plan store). Include `Status:` and `Branch:` lines and an explicit
+  `## Issue index` section listing linked Issues as `#N`; keep the section present
+  even when the index is empty.
 - **Execute:** open one Issue per verifiable task or slice. Link the parent
-  Discussion at the top of the Issue body.
+  Discussion at the top of the Issue body, within the first 10 non-empty lines,
+  using its URL or `Discussion #N`.
 - **Link both ways:** maintain a linked Issue index in the Discussion, and update its
   status as each Issue opens, blocks, closes, or is replaced. An Issue without its
   Discussion link, or a Discussion without its Issue index, is incomplete.
+- **Track:** LLMs and coding agents consume `.github/scripts/track-plans.py` through
+  `mise run plans` for the JSON report and `mise run plans-check` for the same JSON
+  with exit `1` when findings exist. The report is sorted, timestamp-free JSON with
+  top-level `summary`, `plans`, `schema_version`, `repository`, and `ok`; each plan
+  carries `plan_state`, `issues`, `findings`, and `url`, and each finding carries
+  `severity`, `code`, and `message`. Exit `0` means success, `1` means
+  `plans-check` found inconsistencies, and `2` means invalid arguments or a
+  GitHub/CLI failure. Run `plans-check` before starting work and after changing a
+  plan or Issue link. Fix findings by correcting the Discussion index or the Issue
+  backlink.
 - **CLI:** run GitHub operations through mise: `mise exec -- gh ...`.
 
 ## Product constraints
