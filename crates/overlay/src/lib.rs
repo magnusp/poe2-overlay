@@ -19,7 +19,7 @@ use std::sync::atomic::Ordering;
 use std::sync::{Arc, mpsc};
 use std::time::Duration;
 
-use gpui::{App, AppContext, Context, Entity, Window, WindowOptions};
+use gpui::{App, AppContext, Context, Entity, FocusHandle, Focusable, KeyBinding, Window, WindowOptions, actions};
 use gpui::prelude::*;
 use gpui_platform::application;
 
@@ -27,6 +27,8 @@ use app::Services;
 use overlay_spec::OverlaySpec;
 use state::{Action, RailState};
 use ui::text_input::TextInput;
+
+actions!(overlay, [Dismiss]);
 
 /// Application shell view.
 pub struct OverlayShell {
@@ -37,6 +39,7 @@ pub struct OverlayShell {
     pub(crate) craft_query: Entity<TextInput>,
     pub(crate) profile_name: Entity<TextInput>,
     pub(crate) bound_inputs: HashMap<String, Entity<TextInput>>,
+    pub(crate) focus_handle: FocusHandle,
 }
 
 impl OverlayShell {
@@ -48,6 +51,8 @@ impl OverlayShell {
         services: Arc<Services>,
     ) -> Self {
         window.set_input_region(Some(&overlay_spec::input_region(false, &spec)));
+        let focus_handle = cx.focus_handle();
+        window.focus(&focus_handle, cx);
         cx.spawn_in(window, async move |this, cx| loop {
             cx.background_executor()
                 .timer(Duration::from_millis(20))
@@ -128,6 +133,7 @@ impl OverlayShell {
             craft_query,
             profile_name,
             bound_inputs: HashMap::new(),
+            focus_handle,
         }
     }
 
@@ -230,6 +236,12 @@ impl OverlayShell {
     }
 }
 
+impl Focusable for OverlayShell {
+    fn focus_handle(&self, _cx: &App) -> FocusHandle {
+        self.focus_handle.clone()
+    }
+}
+
 /// Run the binary: forward an action to the warm instance, or start it.
 pub fn run(args: impl IntoIterator<Item = String>) -> Result<(), Box<dyn std::error::Error>> {
     match cli::parse_args(args)? {
@@ -244,7 +256,9 @@ pub fn run(args: impl IntoIterator<Item = String>) -> Result<(), Box<dyn std::er
             portal::start(services.clone());
 
             application().run(|cx: &mut App| {
-                cx.bind_keys(ui::text_input::key_bindings());
+                let mut bindings = ui::text_input::key_bindings();
+                bindings.push(KeyBinding::new("escape", Dismiss, None));
+                cx.bind_keys(bindings);
                 let spec = OverlaySpec::default();
                 let options: WindowOptions = spec.window_options(None, cx, false);
                 cx.open_window(options, move |window, cx| {

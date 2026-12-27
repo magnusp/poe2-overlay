@@ -13,6 +13,7 @@ use overlay_core::view_model::stale_note;
 
 use crate::app;
 use crate::state::{Action, ProfileEdit, Tool};
+use crate::Dismiss;
 use crate::OverlayShell;
 use crate::ui::theme;
 use crate::ui::view_model as vm;
@@ -226,6 +227,10 @@ fn checkbox(active: bool) -> impl IntoElement {
 }
 
 impl OverlayShell {
+    pub(crate) fn dismiss(&mut self, _: &Dismiss, window: &mut Window, cx: &mut Context<Self>) {
+        self.hide_now(window, cx);
+    }
+
     pub(crate) fn hide_now(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         self.state.apply(Action::Hide);
         self.services
@@ -2070,10 +2075,12 @@ impl Render for OverlayShell {
         let status = self.render_status(cx);
 
         div()
+            .id("rail-root")
             .size_full()
             .relative()
             .p(px(crate::overlay_spec::FRAME_INSET))
-            .bg(c(theme::surfaces::PANEL))
+            .track_focus(&self.focus_handle)
+            .on_action(cx.listener(Self::dismiss))
             .text_color(c(theme::text::BODY))
             .font_family(body_font())
             .text_size(px(theme::type_scale::BODY_SIZE))
@@ -2083,6 +2090,7 @@ impl Render for OverlayShell {
                     .relative()
                     .size_full()
                     .flex()
+                    .bg(c(theme::surfaces::PANEL))
                     .border_1()
                     .border_color(c(theme::surfaces::BORDER_BASE))
                     .child(
@@ -2119,8 +2127,8 @@ impl Render for OverlayShell {
             .child(
                 div()
                     .absolute()
-                    .top(px(3.0))
-                    .left(px(3.0))
+                    .top(px(crate::overlay_spec::FRAME_INSET + theme::layout::BRACKET_INSET))
+                    .left(px(crate::overlay_spec::FRAME_INSET + theme::layout::BRACKET_INSET))
                     .w(px(theme::layout::BRACKET_SIZE))
                     .h(px(theme::layout::BRACKET_SIZE))
                     .border_t_1()
@@ -2130,8 +2138,8 @@ impl Render for OverlayShell {
             .child(
                 div()
                     .absolute()
-                    .top(px(3.0))
-                    .right(px(3.0))
+                    .top(px(crate::overlay_spec::FRAME_INSET + theme::layout::BRACKET_INSET))
+                    .right(px(crate::overlay_spec::FRAME_INSET + theme::layout::BRACKET_INSET))
                     .w(px(theme::layout::BRACKET_SIZE))
                     .h(px(theme::layout::BRACKET_SIZE))
                     .border_t_1()
@@ -2141,8 +2149,8 @@ impl Render for OverlayShell {
             .child(
                 div()
                     .absolute()
-                    .bottom(px(3.0))
-                    .left(px(3.0))
+                    .bottom(px(crate::overlay_spec::FRAME_INSET + theme::layout::BRACKET_INSET))
+                    .left(px(crate::overlay_spec::FRAME_INSET + theme::layout::BRACKET_INSET))
                     .w(px(theme::layout::BRACKET_SIZE))
                     .h(px(theme::layout::BRACKET_SIZE))
                     .border_b_1()
@@ -2152,8 +2160,8 @@ impl Render for OverlayShell {
             .child(
                 div()
                     .absolute()
-                    .bottom(px(3.0))
-                    .right(px(3.0))
+                    .bottom(px(crate::overlay_spec::FRAME_INSET + theme::layout::BRACKET_INSET))
+                    .right(px(crate::overlay_spec::FRAME_INSET + theme::layout::BRACKET_INSET))
                     .w(px(theme::layout::BRACKET_SIZE))
                     .h(px(theme::layout::BRACKET_SIZE))
                     .border_b_1()
