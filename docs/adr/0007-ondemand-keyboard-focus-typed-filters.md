@@ -4,7 +4,7 @@ status: accepted
 
 # 0007 — On-demand keyboard focus so typed filters work, keeping the dismissal-safety posture
 
-**Implemented by:** commits eb8c8c6 · c2b0ff1 (original Tauri build)
+**Implemented by:** `feat/gpui-shell` stages 1–5
 
 The overlay surface uses gpui's Wayland layer-shell **`KeyboardInteractivity::OnDemand`**: it
 takes keyboard focus only after a click on the panel, and the game keeps the keyboard at all
@@ -40,11 +40,11 @@ focus-independent pointer clicks; a close button stays available.
   on the selected output via anchors/margins. Restrict pointer input to the panel/interactive
   rectangles with `Window::set_input_region` so transparent areas and everything outside the
   panel are click-through. The surface must never cover the whole output.
-- **Compositor-level escape.** A KDE global shortcut (`Ctrl+Alt+X`) launches
-  `poe2-overlay --hide`; the app-owned single-instance IPC (ADR-0002) forwards it to the running
-  instance, which hides the surface. Because KWin owns the chord, it reaches the app even if the
-  surface were grabbing all input — dismissal never depends on rendering, responsiveness, or the
-  surface holding focus.
+- **Compositor-level escape.** A compositor/portal global shortcut (`Ctrl+Alt+X`)
+  launches `poe2-overlay --hide`; the app-owned single-instance IPC (ADR-0002) forwards it
+  to the running instance, which hides the surface. Because the desktop/portal owns the
+  chord, it reaches the app even if the surface were grabbing all input — dismissal never
+  depends on rendering, responsiveness, or the surface holding focus.
 - **Focused Esc.** `Esc` dismisses the overlay whenever the panel holds focus; the ✕ click and
   `Ctrl+Alt+X` remain the focus-independent paths.
 - **No focus-grabbing mode.** `KeyboardInteractivity::None` is the one-line fallback if a

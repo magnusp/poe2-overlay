@@ -6,7 +6,7 @@ status: accepted
 
 **Implemented by:** _pending_
 **Hard to reverse:** H5 — it sets what the app may read from the screen and when, under GGG's tool policy; H1 — the inventory is saved player data.
-**Builds on:** [ADR-0002](0002-kde-global-shortcut-hotkey.md) (hotkeys), [ADR-0008](0008-item-engine-crate-wish-list-target.md) (what the inventory serves)
+**Builds on:** [ADR-0002](0002-global-shortcut-single-instance-ipc.md) (hotkeys), [ADR-0008](0008-item-engine-crate-wish-list-target.md) (what the inventory serves)
 
 The overlay learns what crafting items the player owns by reading the open stash tab from one
 screenshot, taken only when the player presses a dedicated "read tab" key. It never polls the
@@ -27,15 +27,18 @@ Research: [docs/research/crafting-helper/inventory-side.md](../research/crafting
 - The specialised stash tabs have one fixed slot per item type; an empty slot shows a dimmed
   icon and a filled one a dark-blue background. Counts are small outlined digits over the icon,
   shortened for large stacks ("39.2K").
-- On KWin 6.8.3, `org.kde.KWin.ScreenShot2.CaptureActiveWindow` returns the game window in
-  17–27 ms with no prompt.
+- The XDG Desktop Portal Screenshot interface (`org.freedesktop.portal.Screenshot`) is
+  compositor-agnostic. Version 3 can request the active-window target where the backend
+  supports it; version 2 captures the screen and returns a temporary PNG URI, which the
+  app reads and deletes immediately. The first capture may prompt for permission.
 - Rejected: auto-hovering each slot and copying it (N inputs and N clipboard reads per press),
   detecting the stash by polling, and memory reading (a ban).
 
 ## Decision
 
 - **One capture per press of a dedicated key.** "Read tab" has its own shortcut, separate from
-  price check. The frame is used in memory and never written to disk.
+  price check. The frame is decoded in memory and the portal's temporary image file is
+  deleted immediately; the app never polls or keeps a screenshot.
 - **No screen-triggered behaviour.** Nothing the app reads from the screen causes input to the
   game or a further read.
 - **Every read is shown.** The overlay lists what it read, with uncertain counts marked.
@@ -47,8 +50,9 @@ Research: [docs/research/crafting-helper/inventory-side.md](../research/crafting
   when the player presses "set as owned count"; hand edits are allowed.
 - **Saved shape:** one file per league in the overlay's data folder; per tab a read timestamp;
   per item an owned flag, an optional count and how it was set (read, copied, edited).
-- **Capture sits behind an interface.** The KDE call is the first implementation; the Windows
-  port adds its own.
+- **Capture sits behind an interface.** `TabCapture` wraps the XDG Desktop Portal Screenshot
+  call (active window when the portal supports it, otherwise the screen); tests use a fake,
+  and other systems can supply their own adapter.
 
 ## Consequences
 

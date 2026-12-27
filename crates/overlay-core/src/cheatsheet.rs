@@ -4,7 +4,7 @@
 //! the overlay (`get_cheatsheet`) as a pointer-only click-to-copy list —
 //! the overlay took no keyboard focus when this shipped (since relaxed to on-demand
 //! focus, ADR-0007), so there is no typed editor; the
-//! user clicks a pattern, the app writes it to the X11 clipboard ([`crate::clipboard`]),
+//! user clicks a pattern, the app writes it to the Wayland clipboard,
 //! and pastes it into the game's Ctrl-F box.
 //!
 //! The patterns are static data (like `danger`'s ruleset), grounded in the PoE2 search

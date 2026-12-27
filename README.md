@@ -33,10 +33,12 @@ with the league picker and div/chaos rates.
 - **Price sheet** (`--runes`, sheet hotkey): browsable poe.ninja catalogue for
   currency, runes, gems, uniques, tablets and more, grouped with a name filter.
   The Currency category carries the div/chaos/ex rates.
-- **Read tab** (`--read-tab`, read-tab hotkey): one KWin `ScreenShot2` capture of
-  the active window per press, reported as a note in Craft; never retried.
+- **Read tab** (`--read-tab`, read-tab hotkey): one XDG Desktop Portal Screenshot
+  capture per press (active window when the portal supports it, otherwise screen),
+  decoded in memory and its temporary file deleted immediately, reported as a note in
+  Craft; never retried.
 - **Regex** (`--regex`): pointer-only cheat-sheet with a Copy button per pattern
-  that writes the X11 clipboard for pasting into the game's search box.
+  that writes the Wayland clipboard for pasting into the game's search box.
 - **Hide** (`--hide`, hide hotkey, rail Hide, Esc): hides the overlay; the
   compositor-level hide shortcut works without focus.
 
@@ -51,15 +53,18 @@ See `docs/adr/` for the decisions and `docs/research/` for the landscape study
 (why X11 overlays fail on native Wayland). `CONTEXT.md` is the glossary and
 `DESIGN.md` defines the token palette, layout and motion rules.
 
-Target stack: Linux Wayland desktop (developed on CachyOS / KDE Plasma 6 / KWin),
-PoE2 via Steam Proton. The overlay needs `/dev/uinput` write access for the
-in-game copy; it never reads `/dev/input` and needs no `input` group.
+Target stack: any Wayland desktop with wlr-layer-shell and XDG Desktop Portal
+(GlobalShortcuts + Screenshot), developed on umbriel + noctalia, with PoE2 via Steam
+Proton on Wayland. Both the app and the game use the Wayland clipboard
+(`wl-paste`/`wl-copy`); XWayland is not supported. The overlay needs `/dev/uinput`
+write access for the in-game copy; it never reads `/dev/input` and needs no `input`
+group.
 
 ## Build prerequisites (Arch/CachyOS)
 
 ```bash
 sudo pacman -S --needed base-devel pkgconf wayland libxkbcommon fontconfig \
-  freetype2 openssl
+  freetype2 openssl wl-clipboard
 # Rust 1.101+ and Cargo. Optional: Fontin font (installer fetches it best-effort).
 ```
 

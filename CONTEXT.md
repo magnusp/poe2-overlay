@@ -20,9 +20,9 @@ build.
 **Overlay**:
 The layer-shell surface the app draws over the game: a bounded 528×640 centered
 surface on the OVERLAY layer, never full-output, with pointer input restricted to
-the panel by `set_input_region`. Manual gate: confirm on KWin that it composites
-above a fullscreen game, passes clicks outside the panel through, and takes no
-idle keyboard focus.
+the panel by `set_input_region`. Manual gate: confirm on the live Wayland
+compositor that it composites above a fullscreen game, passes clicks outside the
+panel through, and takes no idle keyboard focus.
 _Avoid_: "window", "HUD", "popup".
 
 **Layer-shell**:
@@ -34,7 +34,7 @@ _Avoid_: "always-on-top window", "X11 overlay", "override-redirect".
 **Price check**:
 The end-to-end flow: hotkey → synthesize copy into the game → read clipboard →
 parse item → route → price or danger-check → render. Manual gate: copy/paste and
-clipboard polling under Proton/XWayland.
+Wayland clipboard polling under Proton.
 
 **Bulk vs gear**:
 Two pricing paths: **Bulk** = stackables/currency priced via poe.ninja (zero GGG
@@ -44,8 +44,9 @@ instead of being priced.
 _Avoid_: "exchange" for gear; "search" for bulk.
 
 **Proton game**:
-PoE2 running under Steam Proton — an XWayland client from the compositor's view.
-The overlay is a native Wayland client composited on top of it.
+PoE2 running under Steam Proton on Wayland. The overlay is a native Wayland client
+composited on top of it. Both sides use the Wayland clipboard (`wl-paste`/`wl-copy`);
+XWayland is not supported, and the app does not assume a specific compositor.
 
 **Waystone**:
 A PoE2 map item (item class `Waystones`); its affix mods determine the dangers of
@@ -124,8 +125,10 @@ These remain manual checks rather than deterministic tests:
 - Focus behavior under fullscreen Proton: on-demand focus, keyboard return on
   game click, no idle focus stealing.
 - Click-through outside the panel over the game.
-- X11 clipboard read/write and paste under Proton.
+- Wayland clipboard read/write (`wl-paste`/`wl-copy`) and paste under Proton on
+  Wayland.
 - Fontin availability and fallback to system serifs.
 - Visual contrast (body text at least 4.5:1 on the panel; busy dim 45% excepted)
   and reduced-motion behavior in the live compositor.
-- In-game smoke of every hotkey and all five tools on KWin/Proton.
+- In-game smoke of every hotkey and all five tools on the live compositor/Proton,
+  including portal permission prompts for GlobalShortcuts and Screenshot.

@@ -5,7 +5,7 @@ status: accepted
 # 0005 — A price-check on a Waystone yields a danger verdict, not a price (separate result, static keyword ruleset)
 
 **Implemented by:** commit 0b1fcf1 (original Tauri build)
-**Builds on:** [ADR-0002](0002-kde-global-shortcut-hotkey.md) (the hotkey/clipboard/parse path) and [ADR-0004](0004-pricing-core-warm-client-event-contract.md) (the overlay result contract this extends)
+**Builds on:** [ADR-0002](0002-global-shortcut-single-instance-ipc.md) (the hotkey/clipboard/parse path) and [ADR-0004](0004-pricing-core-warm-client-event-contract.md) (the overlay result contract this extends)
 
 The price-check hotkey is overloaded: when the copied item is a **Waystone** (item class
 `Waystones`), the app does **not** price it. Instead it analyzes the waystone's mods against a
@@ -37,7 +37,7 @@ hotkey (no second shortcut), and a static curated ruleset (build-awareness defer
 
 - **Overload the price-check hotkey by item type.** `hotkey::price_check`, after parsing,
   branches: a waystone goes to the danger-checker and returns; everything else prices.
-  No new KDE shortcut.
+  No new shortcut.
 - **Waystones are not priced.** The danger verdict replaces the price for them. (Re-adding
   optional waystone pricing later is a small, additive change.)
 - **Separate result + module, decoupled from pricing.** A new top-level `danger` module owns

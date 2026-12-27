@@ -483,9 +483,9 @@ mod tests {
         state.apply(Action::RegexCopied("resistance".into()));
         assert_eq!(state.regex.copied.as_deref(), Some("resistance"));
         assert_eq!(state.regex.copy_error, None);
-        state.apply(Action::RegexCopyFailed("no X11".into()));
+        state.apply(Action::RegexCopyFailed("no Wayland".into()));
         assert_eq!(state.regex.copied, None);
-        assert_eq!(state.regex.copy_error.as_deref(), Some("no X11"));
+        assert_eq!(state.regex.copy_error.as_deref(), Some("no Wayland"));
     }
 
     #[test]

@@ -1,8 +1,8 @@
 //! Ctrl+C / Ctrl+Alt+C synthesis behind a small adapter trait.
 //!
 //! Linux uses the warm `uinput` virtual keyboard, preferring ydotool's daemon
-//! when its socket is present (the mechanism proven on this KDE + Proton
-//! machine). No `/dev/input` reads and no `input` group are needed.
+//! when its socket is present (useful where the game ignores a synthetic uinput
+//! device). No `/dev/input` reads and no `input` group are needed.
 
 /// The copy primitive the hotkey flow calls.
 pub trait InputSynth {

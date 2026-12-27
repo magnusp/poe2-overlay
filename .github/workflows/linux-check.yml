@@ -18,8 +18,8 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends \
-            pkg-config libwayland-dev libxkbcommon-dev libxkbcommon-x11-dev \
-            libfontconfig1-dev libfreetype6-dev libx11-xcb-dev libssl-dev
+            pkg-config libwayland-dev libxkbcommon-dev \
+            libfontconfig1-dev libfreetype6-dev libssl-dev
       - name: cargo test
         run: cargo test --workspace --locked
       - name: cargo clippy

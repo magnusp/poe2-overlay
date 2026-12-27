@@ -18,7 +18,7 @@ This produces `target/release/poe2-overlay`. Build prerequisites on Arch/CachyOS
 
 ```bash
 sudo pacman -S --needed base-devel pkgconf wayland libxkbcommon fontconfig \
-  freetype2 openssl
+  freetype2 openssl wl-clipboard
 ```
 
 Rust 1.101+ is required. Verify the workspace with:
@@ -108,6 +108,8 @@ starts hidden; any action shows it.
    the tool rail; **Read tab** (`Ctrl+Alt+R`) captures the active window once and notes
    the result in Craft.
 5. **Hide** on the rail, `Esc`, or the hide shortcut dismisses the overlay.
+6. **Read tab** uses the desktop portal screenshot; the portal's temporary file is
+   deleted immediately after the frame is read into memory.
 
 Currency/stackables price via poe.ninja (no GGG quota); gear hits the GGG trade2 API,
 which self-throttles on its rate-limit headers (ADR-0004).
@@ -118,12 +120,17 @@ which self-throttles on its rate-limit headers (ADR-0004).
   and check the shortcut binding in your desktop's shortcut settings / portal dialog.
   Invoking `~/.local/bin/poe2-overlay --hide` should exit 0; a missing warm instance says
   no server is listening.
-- **"no item under the cursor" / empty** — the XWayland clipboard sync is racy; the app
-  polls after synthesizing the copy. Make sure you're hovering an item when you press the
-  key.
-- **Overlay doesn't appear over the game** — it is confirmed over borderless/windowed
-  fullscreen. If *exclusive* fullscreen hides it, use borderless, or set
-  `KWIN_DRM_NO_DIRECT_SCANOUT=1` in the game's launch env (ADR-0001 / manual gate).
+- **"no item under the cursor" / empty** — the app polls the Wayland clipboard
+  (`wl-paste`) after synthesizing the copy; make sure `wl-clipboard` is installed and
+  you're hovering an item when you press the key. XWayland is not supported; the game
+  must run as a Wayland client so both sides share the Wayland clipboard.
+- **Overlay doesn't appear over the game** — it works over borderless/windowed
+  fullscreen; if *exclusive* fullscreen hides it on your compositor, use borderless
+  fullscreen or a compositor layer-shell rule (ADR-0001 / manual gate).
+- **Read tab does nothing or asks for permission** — the read-tab key uses the
+  XDG Desktop Portal `Screenshot` interface. A portal backend may ask for permission
+  on the first capture; a black or failed capture is reported once and never retried.
+  On portal version 2 it captures the screen; version 3 can target the active window.
 - **Item copy disabled** — `/dev/uinput` not writable (step 3); the app logs
   `cannot open /dev/uinput` or `input synth unavailable`.
 - **League rollover** — the status line names the league in use. The overlay picks the

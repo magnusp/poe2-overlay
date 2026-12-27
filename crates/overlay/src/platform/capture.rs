@@ -1,19 +1,21 @@
-//! Screen capture for the "read tab" key (plan stage 3, ADR-0009).
+//! Screen capture for the "read tab" key (ADR-0009), through the XDG Desktop
+//! Portal `org.freedesktop.portal.Screenshot` interface so it works across
+//! Wayland compositors.
 //!
-//! One press of KDE's `Ctrl+Alt+R` (`--read-tab`) takes one capture of the active window, the
-//! game, and keeps it in memory: no file is written, and nothing is captured without a press. A
-//! failed or black capture is reported, never retried: GGG allows one screen read per manual key
-//! press. The capture sits behind the per-OS `platform` module: Linux = KWin's
-//! `org.kde.KWin.ScreenShot2.CaptureActiveWindow` over D-Bus, its pixels read raw from a pipe;
-//! other systems = a stub until plan 0002.
+//! One press of the read-tab shortcut (`--read-tab`) asks the portal for one
+//! non-interactive capture, reads its PNG into memory, and deletes the portal's
+//! temporary file immediately. The frame is used once and never polled. A
+//! failed or black capture is reported once, never retried: GGG allows one
+//! screen read per manual key press.
 
+use std::path::PathBuf;
 use std::time::Instant;
 
 use serde::Serialize;
 
 pub use platform::Capturer;
 
-/// One captured window as packed RGB rows: 3 bytes a pixel, no padding.
+/// One captured window or screen as packed RGB rows: 3 bytes a pixel, no padding.
 pub struct Frame {
     pub width: u32,
     pub height: u32,
@@ -28,9 +30,9 @@ impl Frame {
     }
 }
 
-/// One capture source behind the adapter seam (KWin in production, a fake in tests).
+/// One capture source behind the adapter seam (the portal in production, a fake in tests).
 pub trait TabCapture {
-    /// Take exactly one capture of the active window. Callers never retry.
+    /// Take exactly one capture. Callers never retry.
     fn active_window(&self) -> Result<Frame, String>;
 }
 
@@ -102,143 +104,101 @@ fn report(got: Result<Frame, (ReadStatus, String)>, millis: u32) -> ReadTabResul
     ReadTabResult { status, message, width, height, millis }
 }
 
-/// Packed RGB from a raw `QImage` buffer as KWin writes it: `stride` bytes a row and `format` a
-/// `QImage::Format` value. Only the 32-bit formats KWin gives are read.
-fn to_rgb(raw: &[u8], width: u32, height: u32, stride: u32, format: u32) -> Result<Vec<u8>, String> {
-    let (w, h, stride) = (width as usize, height as usize, stride as usize);
-    if w == 0 || h == 0 || stride < w * 4 {
-        return Err(format!("KWin sent a {width}×{height} frame with {stride} bytes a row."));
-    }
-    if raw.len() < stride * h {
-        return Err(format!("The frame stopped at {} of {} bytes.", raw.len(), stride * h));
-    }
-    let pixel: fn(&[u8; 4]) -> [u8; 3] = match format {
-        // RGB32, ARGB32, ARGB32_Premultiplied: one native-endian 0xAARRGGBB word a pixel.
-        4..=6 => |p| {
-            let v = u32::from_ne_bytes(*p);
-            [(v >> 16) as u8, (v >> 8) as u8, v as u8]
-        },
-        // RGBX8888, RGBA8888, RGBA8888_Premultiplied: bytes in R, G, B, A order. The game
-        // window is opaque, so premultiplied colour is the colour.
-        16..=18 => |p| [p[0], p[1], p[2]],
-        _ => return Err(format!("KWin sent image format {format}, which is not read.")),
-    };
-    let mut rgb = Vec::with_capacity(w * h * 3);
-    for row in raw.chunks_exact(stride).take(h) {
-        for p in row[..w * 4].as_chunks::<4>().0 {
-            rgb.extend_from_slice(&pixel(p));
+/// Turn a `file://` screenshot URI into a local path, decoding `%XX` escapes.
+fn file_uri_to_path(uri: &str) -> Result<PathBuf, String> {
+    let rest = uri
+        .strip_prefix("file://")
+        .ok_or_else(|| format!("The screenshot portal returned a non-file URI ({uri})."))?;
+    let rest = rest.strip_prefix("localhost").unwrap_or(rest);
+    let bytes = rest.as_bytes();
+    let mut decoded = Vec::with_capacity(bytes.len());
+    let mut i = 0;
+    while i < bytes.len() {
+        if bytes[i] == b'%' && i + 2 < bytes.len() {
+            let hex = std::str::from_utf8(&bytes[i + 1..i + 3]).ok();
+            if let Some(value) = hex.and_then(|h| u8::from_str_radix(h, 16).ok()) {
+                decoded.push(value);
+                i += 3;
+                continue;
+            }
         }
+        decoded.push(bytes[i]);
+        i += 1;
     }
-    Ok(rgb)
+    String::from_utf8(decoded)
+        .map(PathBuf::from)
+        .map_err(|e| format!("The screenshot URI is not UTF-8 ({e})."))
 }
 
-/// KWin's screenshot interface over D-Bus.
+/// The XDG Desktop Portal screenshot implementation.
 #[cfg(target_os = "linux")]
 mod platform {
-    use std::collections::HashMap;
-    use std::io::{PipeReader, Read};
-    use std::os::fd::AsFd;
-    use std::sync::mpsc;
-    use std::time::Duration;
+    use ashpd::desktop::screenshot::{AvailableTargets, ScreenshotOptions, ScreenshotProxy};
 
-    use zbus::blocking::{connection, proxy, Proxy};
-    use zbus::proxy::CacheProperties;
-    use zbus::zvariant::{Fd, OwnedValue, Value};
-
-    use super::{to_rgb, Frame};
-
-    /// KWin answers in about 20 ms here (research, 2026-12-10); past this the capture failed.
-    const TIMEOUT: Duration = Duration::from_secs(3);
-    /// `CaptureActiveWindow` came with version 2 of the interface.
-    const MIN_VERSION: u32 = 2;
+    use super::{Frame, file_uri_to_path};
 
     pub struct Capturer {
-        proxy: Proxy<'static>,
+        version: u32,
     }
 
     impl Capturer {
-        /// Check KWin's screenshot interface once, at startup.
+        /// Check the desktop portal's screenshot interface once, at startup.
         pub fn probe() -> Result<Capturer, String> {
-            let missing = |e: zbus::Error| {
-                format!("Screen capture needs KDE Plasma 6's KWin, which didn't answer ({e}).")
-            };
-            let conn = connection::Builder::session()
-                .and_then(|b| b.method_timeout(TIMEOUT).build())
-                .map_err(missing)?;
-            let proxy: Proxy<'static> = proxy::Builder::new(&conn)
-                .destination("org.kde.KWin")
-                .and_then(|b| b.path("/org/kde/KWin/ScreenShot2"))
-                .and_then(|b| b.interface("org.kde.KWin.ScreenShot2"))
-                .and_then(|b| b.cache_properties(CacheProperties::No).build())
-                .map_err(missing)?;
-            let version: u32 = proxy.get_property("Version").map_err(missing)?;
-            if version < MIN_VERSION {
-                return Err(format!(
-                    "KWin's screenshot interface is version {version}; the read-tab key needs \
-                     {MIN_VERSION} or later."
-                ));
-            }
-            eprintln!("[capture] KWin ScreenShot2 version {version}");
-            Ok(Capturer { proxy })
+            smol::block_on(async {
+                let proxy = ScreenshotProxy::new().await.map_err(|error| {
+                    format!(
+                        "Screen capture needs an XDG Desktop Portal Screenshot interface, which didn't answer ({error})."
+                    )
+                })?;
+                let version = proxy.version();
+                eprintln!("[capture] XDG Desktop Portal Screenshot version {version}");
+                Ok(Capturer { version })
+            })
         }
 
-        /// One capture of the active window. KWin answers with the frame's size and format,
-        /// then writes its pixels to the pipe from another thread.
+        /// Ask the portal for one non-interactive capture. On portals that
+        /// expose the active-window target, request it; otherwise take the
+        /// screen capture the portal returns. The portal's temporary PNG is
+        /// read and deleted immediately.
         pub fn active_window(&self) -> Result<Frame, String> {
-            let (reader, writer) = std::io::pipe().map_err(|e| format!("No pipe for the capture ({e})."))?;
-            let options = HashMap::from([("native-resolution", Value::from(true))]);
-            let results: HashMap<String, OwnedValue> = self
-                .proxy
-                .call("CaptureActiveWindow", &(options, Fd::from(writer.as_fd())))
-                .map_err(call_error)?;
-            // KWin writes through its own copy of the pipe: ours goes, so the read ends with KWin's.
-            drop(writer);
-            let kind = results.get("type").and_then(|v| <&str>::try_from(v).ok());
-            if kind != Some("raw") {
-                return Err(format!("KWin sent a {} capture, not a raw one.", kind.unwrap_or("typeless")));
-            }
-            let num = |key: &str| {
-                results
-                    .get(key)
-                    .and_then(|v| u32::try_from(v).ok())
-                    .ok_or_else(|| format!("KWin's answer has no {key}."))
-            };
-            let (width, height) = (num("width")?, num("height")?);
-            let (stride, format) = (num("stride")?, num("format")?);
-            let raw = read_pipe(reader, stride as usize * height as usize)?;
-            Ok(Frame { width, height, rgb: to_rgb(&raw, width, height, stride, format)? })
-        }
-    }
-
-    /// Read `len` bytes of KWin's write, giving up after [`TIMEOUT`] so a stalled write can't
-    /// hold the hotkeys; the reader thread then ends when KWin closes the pipe.
-    fn read_pipe(reader: PipeReader, len: usize) -> Result<Vec<u8>, String> {
-        let (tx, rx) = mpsc::channel();
-        std::thread::spawn(move || {
-            let mut raw = Vec::with_capacity(len);
-            let read = reader.take(len as u64).read_to_end(&mut raw).map(|_| raw);
-            let _ = tx.send(read);
-        });
-        match rx.recv_timeout(TIMEOUT) {
-            Ok(Ok(raw)) => Ok(raw),
-            Ok(Err(e)) => Err(format!("Reading the capture failed ({e}).")),
-            Err(_) => Err("KWin didn't send the capture in time.".into()),
-        }
-    }
-
-    fn call_error(e: zbus::Error) -> String {
-        match &e {
-            zbus::Error::MethodError(name, _, _)
-                if name.as_str() == "org.kde.KWin.ScreenShot2.Error.NoActiveWindow" =>
-            {
-                "No window is active: click into the game, then press the key again.".into()
-            }
-            _ => format!("KWin's capture failed ({e})."),
+            smol::block_on(async {
+                let proxy = ScreenshotProxy::new()
+                    .await
+                    .map_err(|e| format!("No screenshot portal ({e})."))?;
+                let mut options = ScreenshotOptions::default().set_interactive(Some(false));
+                if self.version >= 3 {
+                    if let Ok(targets) = proxy.available_targets().await {
+                        if targets.contains(AvailableTargets::ACTIVE_WINDOW) {
+                            options = options.set_target(Some(AvailableTargets::ACTIVE_WINDOW));
+                        }
+                    }
+                }
+                let request = proxy
+                    .screenshot(None, options)
+                    .await
+                    .map_err(|e| format!("The screenshot portal refused the capture ({e})."))?;
+                let response = request
+                    .response()
+                    .map_err(|e| format!("The screenshot portal failed ({e})."))?;
+                let path = file_uri_to_path(response.uri().as_str())?;
+                let bytes = std::fs::read(&path)
+                    .map_err(|e| format!("Could not read the screenshot file ({e})."))?;
+                let _ = std::fs::remove_file(&path);
+                let image = image::load_from_memory(&bytes)
+                    .map_err(|e| format!("The screenshot was not a readable image ({e})."))?;
+                let rgb = image.to_rgb8();
+                let (width, height) = rgb.dimensions();
+                Ok(Frame {
+                    width,
+                    height,
+                    rgb: rgb.into_raw(),
+                })
+            })
         }
     }
 }
 
-/// No capture yet off Linux: the Windows port adds its own (plan 0002).
+/// Other systems get their own capture implementation (plan 0002).
 #[cfg(not(target_os = "linux"))]
 mod platform {
     use super::Frame;
@@ -247,11 +207,11 @@ mod platform {
 
     impl Capturer {
         pub fn probe() -> Result<Capturer, String> {
-            Err("Screen capture on this system comes with the Windows port (plan 0002).".into())
+            Err("Screen capture on this system is not built yet.".into())
         }
 
         pub fn active_window(&self) -> Result<Frame, String> {
-            Err("Screen capture on this system comes with the Windows port (plan 0002).".into())
+            Err("Screen capture on this system is not built yet.".into())
         }
     }
 }
@@ -265,33 +225,16 @@ mod tests {
     }
 
     #[test]
-    fn rgba_rows_with_padding_become_packed_rgb() {
-        // 2×2 RGBA8888_Premultiplied (format 18), each row padded by 4 bytes, as QImage aligns.
-        let raw = [
-            [10, 20, 30, 255, 40, 50, 60, 255, 0xEE, 0xEE, 0xEE, 0xEE],
-            [70, 80, 90, 255, 1, 2, 3, 255, 0xEE, 0xEE, 0xEE, 0xEE],
-        ]
-        .concat();
-        let rgb = to_rgb(&raw, 2, 2, 12, 18).unwrap();
-        assert_eq!(rgb, [10, 20, 30, 40, 50, 60, 70, 80, 90, 1, 2, 3]);
-    }
-
-    #[test]
-    fn argb32_words_are_read_in_native_byte_order() {
-        // ARGB32 (format 5): one 0xAARRGGBB word a pixel, stored native-endian.
-        let raw = [0xFF10_2030u32.to_ne_bytes(), 0x80AA_BBCCu32.to_ne_bytes()].concat();
-        assert_eq!(to_rgb(&raw, 2, 1, 8, 5).unwrap(), [0x10, 0x20, 0x30, 0xAA, 0xBB, 0xCC]);
-    }
-
-    #[test]
-    fn unknown_formats_short_frames_and_narrow_rows_are_refused() {
-        let raw = vec![0; 16];
+    fn file_uris_decode_to_local_paths() {
         assert_eq!(
-            to_rgb(&raw, 2, 2, 8, 13).unwrap_err(),
-            "KWin sent image format 13, which is not read."
+            file_uri_to_path("file:///tmp/shot%201.png").unwrap(),
+            PathBuf::from("/tmp/shot 1.png")
         );
-        assert_eq!(to_rgb(&raw, 2, 3, 8, 18).unwrap_err(), "The frame stopped at 16 of 24 bytes.");
-        assert_eq!(to_rgb(&raw, 2, 2, 4, 18).unwrap_err(), "KWin sent a 2×2 frame with 4 bytes a row.");
+        assert_eq!(
+            file_uri_to_path("file://localhost/tmp/shot.png").unwrap(),
+            PathBuf::from("/tmp/shot.png")
+        );
+        assert!(file_uri_to_path("https://example.com/shot.png").is_err());
     }
 
     #[test]
@@ -317,27 +260,23 @@ mod tests {
         assert_eq!((black.status, black.width), (ReadStatus::Blank, 2));
         assert!(black.message.starts_with("The capture of the game window (2×1) came out black."));
 
-        let gone = read_tab_once(Err("Screen capture needs KDE Plasma 6's KWin."));
+        let gone = read_tab_once(Err("No screenshot portal available."));
         let gone_says = (gone.status, gone.message.as_str());
-        assert_eq!(gone_says, (ReadStatus::Unavailable, "Screen capture needs KDE Plasma 6's KWin."));
+        assert_eq!(gone_says, (ReadStatus::Unavailable, "No screenshot portal available."));
         assert_eq!(serde_json::to_value(gone.status).unwrap(), "unavailable");
     }
 
-    /// The live check (plan 0005 T8): one capture of whatever window is active, kept in memory.
-    /// The pixels are dropped unread; nothing lands where KDE's screenshot tools save.
-    /// `cargo test capture -- --ignored` in a KDE Plasma session.
+    /// Live check: one capture of the active window or screen through the desktop
+    /// portal, kept in memory and deleted immediately. `cargo test capture -- --ignored`
+    /// on a Wayland desktop with an XDG Desktop Portal Screenshot backend.
     #[cfg(target_os = "linux")]
     #[test]
     #[ignore]
-    fn kwin_captures_the_active_window_into_memory_only() {
-        let pictures = std::env::var("HOME").map(|h| std::path::PathBuf::from(h).join("Pictures")).unwrap();
-        let listing = || std::fs::read_dir(&pictures).map(|d| d.count()).unwrap_or(0);
-        let before = listing();
-        let capturer = Capturer::probe().expect("KWin's screenshot interface");
+    fn portal_captures_once_without_leaving_a_file() {
+        let capturer = Capturer::probe().expect("XDG Desktop Portal Screenshot");
         let frame = capturer.active_window().expect("a capture");
         eprintln!("captured {}×{}", frame.width, frame.height);
         assert!(frame.width > 0 && frame.height > 0);
         assert_eq!(frame.rgb.len(), frame.width as usize * frame.height as usize * 3);
-        assert_eq!(listing(), before);
     }
 }

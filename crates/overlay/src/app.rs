@@ -21,7 +21,7 @@ use crate::cli::Flag;
 use crate::flow::{self, CopyConfig, InFlight, Pricer};
 use crate::ipc;
 use crate::platform::{
-    Capturer, ClipboardWrite, SystemClipboard, TabCapture, UinputSynth, X11Clipboard,
+    Capturer, ClipboardWrite, SystemClipboard, TabCapture, UinputSynth, WaylandClipboard,
 };
 use crate::state::Action;
 
@@ -33,7 +33,7 @@ pub struct Services {
     pub craft: Arc<CraftState>,
     pub synth: Option<Arc<UinputSynth>>,
     pub clipboard: Arc<SystemClipboard>,
-    pub clip_write: Option<Arc<X11Clipboard>>,
+    pub clip_write: Option<Arc<WaylandClipboard>>,
     pub capture: Result<Arc<Capturer>, String>,
     pub mod_data: Arc<RwLock<Option<Arc<ModTable>>>>,
     pub in_flight: Arc<InFlight>,
@@ -98,10 +98,10 @@ pub fn build_services(tx: mpsc::Sender<Action>) -> Arc<Services> {
             None
         }
     };
-    let clip_write = match X11Clipboard::build() {
+    let clip_write = match WaylandClipboard::build() {
         Ok(clip) => Some(Arc::new(clip)),
         Err(error) => {
-            eprintln!("[clipboard] cannot open X11 clipboard ({error}); regex copy disabled");
+            eprintln!("[clipboard] cannot use Wayland clipboard ({error}); regex copy disabled");
             None
         }
     };
@@ -408,7 +408,7 @@ pub fn craft_refresh_data(services: &Arc<Services>) {
     });
 }
 
-/// Write a cheat-sheet pattern to the X11 clipboard and report the copy state.
+/// Write a cheat-sheet pattern to the Wayland clipboard and report the copy state.
 pub fn copy_regex(services: &Arc<Services>, regex: String) {
     let services = services.clone();
     thread::spawn(move || {
@@ -417,7 +417,7 @@ pub fn copy_regex(services: &Arc<Services>, regex: String) {
                 Ok(()) => Action::RegexCopied(regex),
                 Err(error) => Action::RegexCopyFailed(error),
             },
-            None => Action::RegexCopyFailed("X11 clipboard is unavailable".into()),
+            None => Action::RegexCopyFailed("Wayland clipboard is unavailable".into()),
         };
         let _ = services.tx.send(action);
     });

@@ -5,7 +5,7 @@ status: accepted
 # 0004 — Pricing core: warm async client, IP-rate-limit lockout, and a two-phase overlay result contract
 
 **Implemented by:** commit cd60a03 (original Tauri build)
-**Builds on:** [ADR-0001](0001-clean-build-rust-gpui-layer-shell-overlay.md) (pricing data sources + persistent-app rationale) and [ADR-0002](0002-kde-global-shortcut-hotkey.md) (the hotkey path that drives a check)
+**Builds on:** [ADR-0001](0001-clean-build-rust-gpui-layer-shell-overlay.md) (pricing data sources + persistent-app rationale) and [ADR-0002](0002-global-shortcut-single-instance-ipc.md) (the hotkey path that drives a check)
 
 The pricing core lives in the persistent gpui app as a single warm `reqwest` async client plus
 in-memory, daily-stale trade2 reference caches, held in app state. A price check parses the

@@ -8,5 +8,5 @@ pub mod clipboard;
 pub mod synth;
 
 pub use capture::{Capturer, Frame, ReadStatus, ReadTabResult, TabCapture, read_tab_once};
-pub use clipboard::{ClipboardRead, ClipboardWrite, SystemClipboard, X11Clipboard};
+pub use clipboard::{ClipboardRead, ClipboardWrite, SystemClipboard, WaylandClipboard};
 pub use synth::{InputSynth, UinputSynth};

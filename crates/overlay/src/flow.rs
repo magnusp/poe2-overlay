@@ -428,21 +428,21 @@ mod tests {
 
     #[test]
     fn capture_failure_is_reported_once_and_never_retried() {
-        let capture = FakeCapture { result: Err("KWin refused".into()), calls: AtomicUsize::new(0) };
+        let capture = FakeCapture { result: Err("portal refused".into()), calls: AtomicUsize::new(0) };
         let mut actions = Vec::new();
         let result = run_read_tab(Ok(&capture), &mut |a| actions.push(a));
         assert_eq!(capture.calls.load(Ordering::SeqCst), 1);
         assert_eq!(result.status, ReadStatus::Failed);
-        assert_eq!(result.message, "KWin refused");
+        assert_eq!(result.message, "portal refused");
         assert!(actions.iter().any(|a| matches!(a, Action::ReadTab(r) if r.status == ReadStatus::Failed)));
     }
 
     #[test]
     fn unavailable_capture_reports_unavailable_without_attempting() {
         let mut actions = Vec::new();
-        let result = run_read_tab(Err("KWin is not running"), &mut |a| actions.push(a));
+        let result = run_read_tab(Err("portal is not running"), &mut |a| actions.push(a));
         assert_eq!(result.status, ReadStatus::Unavailable);
-        assert_eq!(result.message, "KWin is not running");
+        assert_eq!(result.message, "portal is not running");
     }
 
     #[test]

@@ -20,14 +20,13 @@ overlay-core = { path = "../overlay-core" }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 tokio = { version = "1", features = ["rt-multi-thread", "time"] }
-ashpd = { version = "0.14.3", default-features = false, features = ["global_shortcuts"] }
+ashpd = { version = "0.14.3", default-features = false, features = ["global_shortcuts", "screenshot"] }
+image = { version = "0.25.10", default-features = false, features = ["png"] }
 futures-util = "0.3"
 smol = "2"
 
 [target.'cfg(target_os = "linux")'.dependencies]
 evdev = "0.12"
-x11-clipboard = "0.9"
-zbus = "5"
 
 [dependencies.gpui]
 version = "0.3.0"

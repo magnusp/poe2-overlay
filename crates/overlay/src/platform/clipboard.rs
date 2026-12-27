@@ -1,31 +1,31 @@
-//! Clipboard adapters: read for the hotkey copy poll, write-owner for the regex
-//! cheat-sheet copy action.
+//! Wayland clipboard adapters: read for the hotkey copy poll, write for the
+//! regex cheat-sheet copy action. Uses the Wayland clipboard only.
 
-/// Read the current clipboard text (empty when unreadable).
+/// Read the current Wayland clipboard text (empty when unreadable).
 pub trait ClipboardRead {
     fn read(&self) -> String;
 }
 
-/// Write text to the X11 CLIPBOARD selection the game pastes from.
+/// Write text to the Wayland clipboard the game pastes from.
 pub trait ClipboardWrite {
     fn write(&self, text: &str) -> Result<(), String>;
 }
 
-pub use platform::{SystemClipboard, X11Clipboard};
+pub use platform::{SystemClipboard, WaylandClipboard};
 
 #[cfg(target_os = "linux")]
 mod platform {
-    use std::sync::Mutex;
+    use std::io::Write;
+    use std::process::{Command, Stdio};
 
     use super::{ClipboardRead, ClipboardWrite};
 
-    /// Clipboard text via `wl-paste` (KWin syncs Proton/XWayland copies to the
-    /// Wayland clipboard, which is what the working reference read).
+    /// Read the Wayland clipboard text via `wl-paste`.
     pub struct SystemClipboard;
 
     impl ClipboardRead for SystemClipboard {
         fn read(&self) -> String {
-            let Ok(out) = std::process::Command::new("wl-paste").output() else {
+            let Ok(out) = Command::new("wl-paste").output() else {
                 return String::new();
             };
             if out.status.success() {
@@ -36,27 +36,35 @@ mod platform {
         }
     }
 
-    /// Persistent X11 clipboard owner; lives for the process lifetime so paste
-    /// requests keep being served.
-    pub struct X11Clipboard(Mutex<x11_clipboard::Clipboard>);
+    /// Write the Wayland clipboard text via `wl-copy` (which forks to serve
+    /// the selection for the compositor).
+    pub struct WaylandClipboard;
 
-    impl X11Clipboard {
+    impl WaylandClipboard {
         pub fn build() -> Result<Self, String> {
-            x11_clipboard::Clipboard::new()
-                .map(|c| X11Clipboard(Mutex::new(c)))
-                .map_err(|e| e.to_string())
+            Ok(WaylandClipboard)
         }
     }
 
-    impl ClipboardWrite for X11Clipboard {
+    impl ClipboardWrite for WaylandClipboard {
         fn write(&self, text: &str) -> Result<(), String> {
-            let clip = self.0.lock().unwrap_or_else(|e| e.into_inner());
-            clip.store(
-                clip.getter.atoms.clipboard,
-                clip.getter.atoms.utf8_string,
-                text.as_bytes().to_vec(),
-            )
-            .map_err(|e| e.to_string())
+            let mut child = Command::new("wl-copy")
+                .stdin(Stdio::piped())
+                .spawn()
+                .map_err(|e| format!("wl-copy is unavailable ({e})"))?;
+            if let Some(mut stdin) = child.stdin.take() {
+                stdin
+                    .write_all(text.as_bytes())
+                    .map_err(|e| format!("could not write to wl-copy ({e})"))?;
+            }
+            let status = child
+                .wait()
+                .map_err(|e| format!("wl-copy failed ({e})"))?;
+            if status.success() {
+                Ok(())
+            } else {
+                Err(format!("wl-copy exited with {status}"))
+            }
         }
     }
 }
@@ -73,17 +81,17 @@ mod platform {
         }
     }
 
-    pub struct X11Clipboard;
+    pub struct WaylandClipboard;
 
-    impl X11Clipboard {
+    impl WaylandClipboard {
         pub fn build() -> Result<Self, String> {
-            Ok(X11Clipboard)
+            Ok(WaylandClipboard)
         }
     }
 
-    impl ClipboardWrite for X11Clipboard {
+    impl ClipboardWrite for WaylandClipboard {
         fn write(&self, _text: &str) -> Result<(), String> {
-            Err("clipboard write is only implemented on Linux".into())
+            Err("Wayland clipboard write is only implemented on Linux".into())
         }
     }
 }
