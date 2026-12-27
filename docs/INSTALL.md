@@ -130,8 +130,11 @@ which self-throttles on its rate-limit headers (ADR-0004).
   fullscreen or a compositor layer-shell rule (ADR-0001 / manual gate).
 - **Read tab does nothing or asks for permission** — the read-tab key uses the
   XDG Desktop Portal `Screenshot` interface. A portal backend may ask for permission
-  on the first capture; a black or failed capture is reported once and never retried.
-  On portal version 2 it captures the screen; version 3 can target the active window.
+  on the first capture, and that dialog can open behind the focused game; approve it
+  once (Alt+Tab or the portal's permission settings if needed). The request times out
+  after 15 seconds and releases the hotkey guard so you can press it again. A black or
+  failed capture is reported once and never retried. On portal version 2 it captures
+  the screen; version 3 can target the active window.
 - **Item copy disabled** — `/dev/uinput` not writable (step 3); the app logs
   `cannot open /dev/uinput` or `input synth unavailable`.
 - **League rollover** — the status line names the league in use. The overlay picks the

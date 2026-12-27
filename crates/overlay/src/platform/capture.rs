@@ -258,7 +258,7 @@ mod platform {
                 let timeout = async {
                     smol::Timer::after(CAPTURE_TIMEOUT).await;
                     Err(format!(
-                        "The screenshot portal didn't answer within {}s. Dismiss any portal prompt and press the read-tab key again.",
+                        "The screenshot portal didn't answer within {}s. A permission prompt may be open behind the game; approve it (Alt+Tab if needed) and press the read-tab key again.",
                         CAPTURE_TIMEOUT.as_secs()
                     ))
                 };
