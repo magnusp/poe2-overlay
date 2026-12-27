@@ -135,6 +135,9 @@ X-GNOME-Autostart-enabled=true
 DESKTOP
 echo "✓ Wrote XDG launchers + autostart in $APP_DIR / $AUTOSTART_DIR"
 
+# Drop launchers left by older installs for removed features.
+run rm -f "$APP_DIR/poe2-overlay-readtab.desktop"
+
 # Refresh the desktop entry database when the helper is present (generic XDG).
 if [[ "$DRY_RUN" != "1" ]] && command -v update-desktop-database >/dev/null 2>&1; then
     update-desktop-database "$APP_DIR" >/dev/null 2>&1 || true
