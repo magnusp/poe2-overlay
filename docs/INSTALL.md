@@ -131,7 +131,7 @@ which self-throttles on its rate-limit headers (ADR-0004).
 - **Read tab does nothing or asks for permission** — the read-tab key uses the
   XDG Desktop Portal `Screenshot` interface. A portal backend may ask for permission
   on the first capture, and that dialog can open behind the focused game; approve it
-  once (Alt+Tab or the portal's permission settings if needed). The request times out
+  once from the desktop/portal prompt (or the portal's permission settings). The request times out
   after 15 seconds and releases the hotkey guard so you can press it again. A black or
   failed capture is reported once and never retried. On portal version 2 it captures
   the screen; version 3 can target the active window.
