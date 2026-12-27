@@ -1,8 +1,8 @@
-//! Hotkey and capture flows behind adapter traits.
+//! Hotkey flows behind adapter traits.
 //!
-//! Each flow takes a synth, clipboard, pricer and capture adapter plus a
-//! callback that receives state actions. Tests drive the same functions with
-//! fakes and assert the observable action sequence and call counts.
+//! Each flow takes a synth, clipboard and pricer adapter plus a callback that
+//! receives state actions. Tests drive the same functions with fakes and assert
+//! the observable action sequence and call counts.
 
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -14,7 +14,7 @@ use overlay_core::item_engine::ModTable;
 use overlay_core::routing::{route_price_check, PriceCheckRoute};
 use overlay_core::trade::{display_name, ParsedItem, PriceResult};
 
-use crate::platform::{ClipboardRead, InputSynth, ReadTabResult, TabCapture, read_tab_once};
+use crate::platform::{ClipboardRead, InputSynth};
 use crate::state::Action;
 
 /// Guards against overlapping checks so a re-triggered hotkey cannot spawn two
@@ -207,22 +207,6 @@ pub fn run_craft_check(
     emit(Action::CraftPrice(priced));
 }
 
-/// Take one capture for a read-tab keypress and report it once; never retried.
-pub fn run_read_tab(
-    source: Result<&dyn TabCapture, &str>,
-    emit: &mut dyn FnMut(Action),
-) -> ReadTabResult {
-    eprintln!("[hotkey] read tab: requesting one capture");
-    let result = read_tab_once(source);
-    eprintln!(
-        "[hotkey] read tab: {:?} {}x{} in {} ms",
-        result.status, result.width, result.height, result.millis
-    );
-    emit(Action::ReadTab(result.clone()));
-    emit(Action::Show);
-    result
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -231,8 +215,6 @@ mod tests {
     use overlay_core::craft::CraftStatus;
     use overlay_core::danger::DangerLevel;
     use overlay_core::trade::{PriceStatus, ParsedStat};
-
-    use crate::platform::{Frame, ReadStatus};
 
     struct FakeSynth {
         fail: bool,
@@ -410,40 +392,6 @@ mod tests {
             .position(|a| matches!(a, Action::PriceResult(_)))
             .expect("result emitted");
         assert!(loading < result);
-    }
-
-    struct FakeCapture {
-        result: Result<(), String>,
-        calls: AtomicUsize,
-    }
-
-    impl TabCapture for FakeCapture {
-        fn active_window(&self) -> Result<Frame, String> {
-            self.calls.fetch_add(1, Ordering::SeqCst);
-            match &self.result {
-                Ok(()) => Ok(Frame { width: 2, height: 1, rgb: vec![200; 6] }),
-                Err(e) => Err(e.clone()),
-            }
-        }
-    }
-
-    #[test]
-    fn capture_failure_is_reported_once_and_never_retried() {
-        let capture = FakeCapture { result: Err("portal refused".into()), calls: AtomicUsize::new(0) };
-        let mut actions = Vec::new();
-        let result = run_read_tab(Ok(&capture), &mut |a| actions.push(a));
-        assert_eq!(capture.calls.load(Ordering::SeqCst), 1);
-        assert_eq!(result.status, ReadStatus::Failed);
-        assert_eq!(result.message, "portal refused");
-        assert!(actions.iter().any(|a| matches!(a, Action::ReadTab(r) if r.status == ReadStatus::Failed)));
-    }
-
-    #[test]
-    fn unavailable_capture_reports_unavailable_without_attempting() {
-        let mut actions = Vec::new();
-        let result = run_read_tab(Err("portal is not running"), &mut |a| actions.push(a));
-        assert_eq!(result.status, ReadStatus::Unavailable);
-        assert_eq!(result.message, "portal is not running");
     }
 
     #[test]

@@ -73,7 +73,8 @@ longer needed. `magnusp/wl-poe2` is the reference for this style of gpui overlay
   pricing, danger, craft and inventory code is reused.
 - Layer-shell over *exclusive* fullscreen depends on the compositor's layer-shell
   policy; borderless / windowed-fullscreen is the safe fallback (manual gate).
-- Compositor-agnostic desktop integration uses XDG Desktop Portals (GlobalShortcuts,
-  Screenshot); a portal backend that lacks an interface degrades with a logged error.
+- Compositor-agnostic desktop integration uses the XDG Desktop Portal
+  GlobalShortcuts interface; a portal backend that lacks it falls back to desktop
+  entries with a logged error.
 - Map/atlas danger-checker and regex helpers are in scope but sequenced after the
   price-check MVP.

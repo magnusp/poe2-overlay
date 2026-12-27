@@ -14,17 +14,15 @@ pub enum Flag {
     Regex,
     Runes,
     CraftCheck,
-    ReadTab,
 }
 
 impl Flag {
-    pub const ALL: [Flag; 6] = [
+    pub const ALL: [Flag; 5] = [
         Flag::PriceCheck,
         Flag::Hide,
         Flag::Regex,
         Flag::Runes,
         Flag::CraftCheck,
-        Flag::ReadTab,
     ];
 
     pub fn as_str(self) -> &'static str {
@@ -34,7 +32,6 @@ impl Flag {
             Flag::Regex => "--regex",
             Flag::Runes => "--runes",
             Flag::CraftCheck => "--craft-check",
-            Flag::ReadTab => "--read-tab",
         }
     }
 }
@@ -89,7 +86,6 @@ where
             "--regex" => Flag::Regex,
             "--runes" => Flag::Runes,
             "--craft-check" => Flag::CraftCheck,
-            "--read-tab" => Flag::ReadTab,
             other => return Err(CliError::UnknownFlag(other.to_string())),
         };
         actions.push((arg.to_string(), flag));
@@ -120,7 +116,6 @@ mod tests {
             ("--regex", Flag::Regex),
             ("--runes", Flag::Runes),
             ("--craft-check", Flag::CraftCheck),
-            ("--read-tab", Flag::ReadTab),
         ];
         for (arg, flag) in cases {
             assert_eq!(parse_args([arg]).unwrap(), Cli::Action(flag));

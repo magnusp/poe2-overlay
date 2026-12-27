@@ -46,7 +46,6 @@ User-level and idempotent (re-run after a rebuild to refresh). It installs:
 | `poe2-overlay-hide.desktop` | `~/.local/share/applications/` | `Exec=… --hide` (panic dismiss) |
 | `poe2-overlay-runes.desktop` | `~/.local/share/applications/` | `Exec=… --runes` (price sheet) |
 | `poe2-overlay-craft.desktop` | `~/.local/share/applications/` | `Exec=… --craft-check` |
-| `poe2-overlay-readtab.desktop` | `~/.local/share/applications/` | `Exec=… --read-tab` |
 | `poe2-overlay.desktop` | `~/.config/autostart/` | starts the **warm** instance on login |
 | app icon | `~/.local/share/icons/hicolor/128x128/apps/` | desktop entry icon |
 
@@ -54,8 +53,8 @@ Global shortcuts are not written into any desktop-specific config. The warm inst
 registers them through the XDG Desktop Portal
 (`org.freedesktop.portal.GlobalShortcuts`) on first launch; your desktop may show a
 confirmation dialog, and you can change the bindings in its shortcut settings. Defaults
-are `Ctrl+Alt+D` price-check, `Ctrl+Alt+E` craft-check, `Ctrl+Alt+R` read-tab, `Ctrl+Alt+F`
-price sheet, and `Ctrl+Alt+X` hide. If the portal is unavailable, bind the installed
+are `Ctrl+Alt+D` price-check, `Ctrl+Alt+E` craft-check, `Ctrl+Alt+F` price sheet, and
+`Ctrl+Alt+X` hide. If the portal is unavailable, bind the installed
 .desktop launchers in your desktop's shortcut settings.
 
 The installer also fetches **Fontin** (exljbris, PoE's UI typeface) into
@@ -106,11 +105,8 @@ starts hidden; any action shows it.
 3. **Change** opens the item lines: toggle them and edit bounds, then **Search again**.
    The **league** picker is in the status line at the bottom.
 4. **Craft** (`Ctrl+Alt+E`), **Sheet** (`Ctrl+Alt+F`), **Waystone** and **Regex** are on
-   the tool rail; **Read tab** (`Ctrl+Alt+R`) captures the active window once and notes
-   the result in Craft.
+   the tool rail.
 5. **Hide** on the rail, `Esc`, or the hide shortcut dismisses the overlay.
-6. **Read tab** uses the desktop portal screenshot; the portal's temporary file is
-   deleted immediately after the frame is read into memory.
 
 Currency/stackables price via poe.ninja (no GGG quota); gear hits the GGG trade2 API,
 which self-throttles on its rate-limit headers (ADR-0004).
@@ -128,13 +124,6 @@ which self-throttles on its rate-limit headers (ADR-0004).
 - **Overlay doesn't appear over the game** — it works over borderless/windowed
   fullscreen; if *exclusive* fullscreen hides it on your compositor, use borderless
   fullscreen or a compositor layer-shell rule (ADR-0001 / manual gate).
-- **Read tab does nothing or asks for permission** — the read-tab key uses the
-  XDG Desktop Portal `Screenshot` interface. A portal backend may ask for permission
-  on the first capture, and that dialog can open behind the focused game; approve it
-  once from the desktop/portal prompt (or the portal's permission settings). The request times out
-  after 15 seconds and releases the hotkey guard so you can press it again. A black or
-  failed capture is reported once and never retried. On portal version 2 it captures
-  the screen; version 3 can target the active window.
 - **Item copy disabled** — `/dev/uinput` not writable (step 3); the app logs
   `cannot open /dev/uinput` or `input synth unavailable`.
 - **League rollover** — the status line names the league in use. The overlay picks the
@@ -154,7 +143,7 @@ which self-throttles on its rate-limit headers (ADR-0004).
 
 ```bash
 rm -f ~/.local/bin/poe2-overlay \
-      ~/.local/share/applications/poe2-overlay-{pricecheck,hide,runes,craft,readtab}.desktop \
+      ~/.local/share/applications/poe2-overlay-{pricecheck,hide,runes,craft}.desktop \
       ~/.config/autostart/poe2-overlay.desktop \
       ~/.local/share/icons/hicolor/128x128/apps/io.olund.poe2overlay.png
 # Shortcut bindings are owned by the portal; remove them in the desktop's shortcut

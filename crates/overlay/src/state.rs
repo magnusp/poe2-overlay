@@ -7,7 +7,6 @@ use overlay_core::danger::DangerReport;
 use overlay_core::trade::{BaseProp, Market, ParsedStat, PriceResult, PriceSheet, PriceStatus};
 use serde::{Deserialize, Serialize};
 
-use crate::platform::ReadTabResult;
 
 /// The five tools on the rail.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -67,7 +66,6 @@ pub enum ProfileEdit {
 pub struct CraftPanel {
     pub result: Option<CraftResult>,
     pub price: Option<PriceResult>,
-    pub read_tab: Option<ReadTabResult>,
     pub busy: bool,
     pub query: String,
     pub hits: Vec<FamilyView>,
@@ -191,7 +189,6 @@ pub enum Action {
     Danger(DangerReport),
     CraftResult(CraftResult),
     CraftPrice(PriceResult),
-    ReadTab(ReadTabResult),
     Market(Market),
     SheetLoaded(PriceSheet),
     CheatsheetLoaded(Cheatsheet),
@@ -240,7 +237,6 @@ impl RailState {
                 self.active_tool = Tool::Craft;
                 self.craft.result = Some(result);
                 self.craft.price = None;
-                self.craft.read_tab = None;
                 self.craft.query.clear();
                 self.craft.hits.clear();
                 self.craft.profile_edit = None;
@@ -249,10 +245,6 @@ impl RailState {
             Action::CraftPrice(result) => {
                 self.craft.price = Some(result.clone());
                 self.apply_price_result(result);
-            }
-            Action::ReadTab(result) => {
-                self.active_tool = Tool::Craft;
-                self.craft.read_tab = Some(result);
             }
             Action::Market(market) => self.apply_market(market),
             Action::SheetLoaded(sheet) => {
@@ -586,17 +578,4 @@ mod tests {
         assert_eq!(state.price.rate_wait, 42);
     }
 
-    #[test]
-    fn read_tab_opens_craft_and_keeps_the_note() {
-        let mut state = RailState::default();
-        state.apply(Action::ReadTab(ReadTabResult {
-            status: crate::platform::ReadStatus::Failed,
-            message: "no screen".into(),
-            width: 0,
-            height: 0,
-            millis: 0,
-        }));
-        assert_eq!(state.active_tool, Tool::Craft);
-        assert_eq!(state.craft.read_tab.as_ref().unwrap().message, "no screen");
-    }
 }

@@ -20,8 +20,7 @@ overlay-core = { path = "../overlay-core" }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 tokio = { version = "1", features = ["rt-multi-thread", "time"] }
-ashpd = { version = "0.14.3", default-features = false, features = ["global_shortcuts", "screenshot"] }
-image = { version = "0.25.10", default-features = false, features = ["png"] }
+ashpd = { version = "0.14.3", default-features = false, features = ["global_shortcuts"] }
 futures-util = "0.3"
 smol = "2"
 

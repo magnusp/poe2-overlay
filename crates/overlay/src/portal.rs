@@ -136,12 +136,6 @@ pub const SHORTCUTS: &[(&str, &str, &str, Flag)] = &[
         Flag::Runes,
     ),
     (
-        "read-tab",
-        "Capture the open stash tab once",
-        "CTRL+ALT+R",
-        Flag::ReadTab,
-    ),
-    (
         "hide",
         "Hide the overlay",
         "CTRL+ALT+X",
@@ -216,7 +210,7 @@ mod tests {
             .iter()
             .filter_map(|(id, ..)| flag_for_shortcut(id))
             .collect();
-        for flag in [Flag::PriceCheck, Flag::CraftCheck, Flag::Runes, Flag::ReadTab, Flag::Hide] {
+        for flag in [Flag::PriceCheck, Flag::CraftCheck, Flag::Runes, Flag::Hide] {
             assert!(flags.contains(&flag), "missing {flag}");
         }
         assert_eq!(flag_for_shortcut("unknown"), None);

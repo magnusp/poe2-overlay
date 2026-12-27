@@ -123,16 +123,6 @@ Icon=$APPID
 Terminal=false
 NoDisplay=true
 DESKTOP
-write_file "$APP_DIR/poe2-overlay-readtab.desktop" <<DESKTOP
-[Desktop Entry]
-Type=Application
-Name=PoE2 Overlay Read Tab
-Comment=Capture the open stash tab once (forwards --read-tab to the running overlay)
-Exec="$BIN" --read-tab
-Icon=$APPID
-Terminal=false
-NoDisplay=true
-DESKTOP
 write_file "$AUTOSTART_DIR/poe2-overlay.desktop" <<DESKTOP
 [Desktop Entry]
 Type=Application
@@ -190,5 +180,4 @@ echo "to confirm them, and you can change them in the desktop's shortcut setting
 echo "  1. Log out and back in so the autostart entry starts the warm instance, or"
 echo "     start it now:  $BIN &"
 echo "  2. In-game: Ctrl+Alt+D price-checks (waystones danger-check), Ctrl+Alt+E judges"
-echo "     for crafting, Ctrl+Alt+R captures the stash tab, Ctrl+Alt+F opens the price"
-echo "     sheet, Ctrl+Alt+X hides the overlay."
+echo "     for crafting, Ctrl+Alt+F opens the price sheet, Ctrl+Alt+X hides the overlay."

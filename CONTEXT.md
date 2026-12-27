@@ -131,4 +131,4 @@ These remain manual checks rather than deterministic tests:
 - Visual contrast (body text at least 4.5:1 on the panel; busy dim 45% excepted)
   and reduced-motion behavior in the live compositor.
 - In-game smoke of every hotkey and all five tools on the live compositor/Proton,
-  including portal permission prompts for GlobalShortcuts and Screenshot.
+  including the portal permission prompt for GlobalShortcuts.

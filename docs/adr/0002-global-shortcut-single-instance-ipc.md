@@ -36,8 +36,8 @@ forwarding itself.
   a portal backend has no GlobalShortcuts implementation.
 - **Forwarding:** app-owned single-instance IPC over a Unix-domain socket in
   `$XDG_RUNTIME_DIR`. A second invocation sends its arguments (`--price-check`,
-  `--hide`, `--regex`, `--runes`, `--craft-check`, `--read-tab`) to the warm instance and
-  exits; the running app dispatches the flag. No plugin or extra runtime dependency.
+  `--hide`, `--regex`, `--runes`, `--craft-check`) to the warm instance and exits; the
+  running app dispatches the flag. No plugin or extra runtime dependency.
 - **Copy + clipboard:** `uinput` synthesizes Ctrl+C (the `/dev/uinput` session ACL is
   sufficient — no `input` group), preferring ydotool when its daemon is available; then
   the Wayland clipboard is read with `wl-paste`. Regex copy writes the Wayland clipboard

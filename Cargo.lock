@@ -232,7 +232,6 @@ dependencies = [
  "futures-util",
  "getrandom 0.4.4",
  "serde",
- "serde_repr",
  "zbus 6.9.0",
 ]
 
@@ -3860,7 +3859,6 @@ dependencies = [
  "futures-util",
  "gpui",
  "gpui_platform",
- "image",
  "overlay-core",
  "serde",
  "serde_json",

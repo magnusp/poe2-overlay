@@ -530,7 +530,6 @@ impl OverlayShell {
                     [
                         ("Ctrl+Alt+D", "price-check the hovered item"),
                         ("Ctrl+Alt+E", "judge the hovered item for crafting"),
-                        ("Ctrl+Alt+R", "capture the open stash tab"),
                         ("Ctrl+Alt+F", "open the price sheet"),
                         ("Ctrl+Alt+X", "hide the overlay"),
                     ]
@@ -1335,12 +1334,6 @@ impl OverlayShell {
 
     fn render_craft_body(&mut self, cx: &mut Context<Self>) -> AnyElement {
         let mut body = div().flex().flex_col().gap(px(4.0));
-        if let Some(read_tab) = &self.state.craft.read_tab {
-            body = body.child(note(
-                read_tab.message.clone(),
-                read_tab.status != crate::platform::ReadStatus::Ok,
-            ));
-        }
         let Some(craft) = self.state.craft.result.clone() else {
             return body
                 .child(note("Loading…", false))

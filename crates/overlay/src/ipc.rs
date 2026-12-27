@@ -185,12 +185,9 @@ mod tests {
     #[test]
     fn stale_socket_file_is_recovered() {
         let path = temp_socket("stale");
-        {
-            let stale = UnixListener::bind(&path).unwrap();
-            drop(stale);
-        }
+        std::fs::write(&path, b"stale").unwrap();
         assert!(path.exists());
-        let listener = Listener::bind(&path).expect("stale socket removed");
+        let listener = Listener::bind(&path).expect("stale socket file removed");
         let server = thread::spawn(move || listener.accept_one().unwrap());
         forward(&path, Flag::Hide).unwrap();
         assert_eq!(server.join().unwrap(), Flag::Hide);
@@ -230,7 +227,7 @@ mod tests {
             }
             got
         });
-        let flags = [Flag::PriceCheck, Flag::Hide, Flag::Regex, Flag::Runes, Flag::CraftCheck, Flag::ReadTab, Flag::Hide, Flag::PriceCheck];
+        let flags = [Flag::PriceCheck, Flag::Hide, Flag::Regex, Flag::Runes, Flag::CraftCheck, Flag::Hide, Flag::PriceCheck, Flag::Runes];
         let clients: Vec<_> = flags
             .into_iter()
             .map(|flag| {

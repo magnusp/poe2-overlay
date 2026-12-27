@@ -8,7 +8,6 @@ use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, RwLock, mpsc};
 use std::thread;
-use std::time::Duration;
 
 use overlay_core::cheatsheet::cheatsheet;
 use overlay_core::craft::{CraftState, EntryIn, ProfileAction};
@@ -20,9 +19,7 @@ use tokio::runtime::Runtime;
 use crate::cli::Flag;
 use crate::flow::{self, CopyConfig, InFlight, Pricer};
 use crate::ipc;
-use crate::platform::{
-    Capturer, ClipboardWrite, SystemClipboard, TabCapture, UinputSynth, WaylandClipboard,
-};
+use crate::platform::{ClipboardWrite, SystemClipboard, UinputSynth, WaylandClipboard};
 use crate::state::Action;
 
 /// Shared services for the warm process.
@@ -34,7 +31,6 @@ pub struct Services {
     pub synth: Option<Arc<UinputSynth>>,
     pub clipboard: Arc<SystemClipboard>,
     pub clip_write: Option<Arc<WaylandClipboard>>,
-    pub capture: Result<Arc<Capturer>, String>,
     pub mod_data: Arc<RwLock<Option<Arc<ModTable>>>>,
     pub in_flight: Arc<InFlight>,
     pub copy_config: CopyConfig,
@@ -80,7 +76,7 @@ fn cache_dir() -> Option<PathBuf> {
     })
 }
 
-/// Build the warm services, start the mod-table refresh and capture/input probes.
+/// Build the warm services, start the mod-table refresh and input probe.
 pub fn build_services(tx: mpsc::Sender<Action>) -> Arc<Services> {
     let runtime = Arc::new(
         tokio::runtime::Builder::new_multi_thread()
@@ -105,12 +101,6 @@ pub fn build_services(tx: mpsc::Sender<Action>) -> Arc<Services> {
             None
         }
     };
-    let capture = Capturer::probe()
-        .map(Arc::new)
-        .map_err(|error| {
-            eprintln!("[capture] unavailable: {error}");
-            error
-        });
     let mod_data = Arc::new(RwLock::new(None));
     if let Some(dir) = cache_dir() {
         let runtime = runtime.clone();
@@ -158,7 +148,6 @@ pub fn build_services(tx: mpsc::Sender<Action>) -> Arc<Services> {
         synth,
         clipboard: Arc::new(SystemClipboard),
         clip_write,
-        capture,
         mod_data,
         in_flight: InFlight::new(),
         copy_config: CopyConfig::default(),
@@ -233,30 +222,6 @@ pub fn dispatch(services: &Arc<Services>, flag: Flag) {
                         let _ = tx.send(action);
                     },
                 );
-            });
-        }
-        Flag::ReadTab => {
-            let Some(token) = services.in_flight.try_enter() else {
-                eprintln!("[hotkey] a check is already in flight; ignoring re-trigger");
-                return;
-            };
-            let services = services.clone();
-            thread::spawn(move || {
-                let _token = token;
-                let was_visible = services.visible.swap(false, Ordering::SeqCst);
-                let _ = services.tx.send(Action::Hide);
-                if was_visible {
-                    thread::sleep(Duration::from_millis(100));
-                }
-                let source = match &services.capture {
-                    Ok(capturer) => Ok(capturer.as_ref() as &dyn TabCapture),
-                    Err(error) => Err(error.as_str()),
-                };
-                let tx = services.tx.clone();
-                flow::run_read_tab(source, &mut |action| {
-                    update_visible(&services.visible, &action);
-                    let _ = tx.send(action);
-                });
             });
         }
         Flag::Runes => {
