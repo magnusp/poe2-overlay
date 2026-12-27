@@ -2010,6 +2010,8 @@ impl Render for OverlayShell {
             let selected = tool == active;
             div()
                 .id(("tool", tool as usize))
+                .w_full()
+                .flex_shrink_0()
                 .flex()
                 .flex_col()
                 .items_center()
@@ -2045,6 +2047,8 @@ impl Render for OverlayShell {
         });
         let hide = div()
             .id("rail-hide")
+            .w_full()
+            .flex_shrink_0()
             .flex()
             .flex_col()
             .items_center()
@@ -2098,6 +2102,7 @@ impl Render for OverlayShell {
                     .child(
                         div()
                             .w(px(theme::layout::RAIL_WIDTH))
+                            .flex_shrink_0()
                             .h_full()
                             .flex()
                             .flex_col()
