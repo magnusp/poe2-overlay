@@ -947,6 +947,29 @@ mod tests {
     }
 
     #[test]
+    fn total_dps_scales_only_its_physical_component_and_edps_is_unchanged() {
+        let mut item = gloves_with(&[]);
+        item.quality = Some(0);
+        item.props.phys_avg = 10.0;
+        item.props.ele_avg = 10.0;
+        item.props.chaos_avg = 5.0;
+        item.props.aps = Some(2.0);
+        item.props.block = Some(36);
+        item.props.spirit = Some(152);
+        let props = build_base_properties(&item, &item.base_type);
+        assert_eq!(prop(&props, "pdps").value, "24"); // 20 * 1.2
+        assert_eq!(prop(&props, "edps").value, "20"); // not scaled
+        assert_eq!(prop(&props, "dps").value, "54"); // 50 + physical share only
+        assert_eq!(prop(&props, "block").value, "36");
+        assert_eq!(prop(&props, "spirit").value, "152");
+        assert!(prop(&props, "dps").active);
+        assert!(!prop(&props, "pdps").active);
+        assert!(!prop(&props, "edps").active);
+        assert!(!prop(&props, "block").active);
+        assert!(!prop(&props, "spirit").active);
+    }
+
+    #[test]
     fn corrupted_items_are_not_scaled_and_filter_on_corruption() {
         let mut item = fixture(include_str!("fixtures/bow_victory_bane.txt"));
         item.props.corrupted = true;

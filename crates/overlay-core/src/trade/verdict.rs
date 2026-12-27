@@ -123,6 +123,32 @@ mod tests {
     }
 
     #[test]
+    fn exactly_sixty_percent_of_median_is_kept_and_just_below_is_stale() {
+        // Median 100; 60 == 0.6 * median stays in, 59.99 is left out.
+        let kept = verdict(&ls(&[60., 100., 100.]), DIV).unwrap();
+        assert_eq!((kept.left_out, kept.low, kept.high), (0, 60., 100.));
+        let stale = verdict(&ls(&[59.99, 100., 100.]), DIV).unwrap();
+        assert_eq!((stale.left_out, stale.low, stale.high), (1, 100., 100.));
+    }
+
+    #[test]
+    fn cheap_half_ends_midway_for_odd_and_even_kept_counts() {
+        // Odd count 5: the cheaper half is 3, ending at the third listing.
+        let odd = verdict(&ls(&[30., 31., 32., 33., 34.]), DIV).unwrap();
+        assert_eq!((odd.left_out, odd.low, odd.high), (0, 30., 32.));
+        // Even count 4: the cheaper half is 2, ending at the second listing.
+        let even = verdict(&ls(&[30., 31., 32., 33.]), DIV).unwrap();
+        assert_eq!((even.left_out, even.low, even.high), (0, 30., 31.));
+    }
+
+    #[test]
+    fn multiple_stale_listings_report_their_count_and_cheapest() {
+        let v = verdict(&ls(&[10., 20., 100., 100., 100.]), DIV).unwrap();
+        assert_eq!(v.left_out, 2);
+        assert_eq!(v.left_out_from.as_deref(), Some("10 E"));
+    }
+
+    #[test]
     fn range_ends_at_or_over_a_divine_display_in_divines() {
         let v = verdict(&ls(&[900., 1000., 1100.]), DIV).unwrap();
         assert_eq!(v.low_display, "900 E");

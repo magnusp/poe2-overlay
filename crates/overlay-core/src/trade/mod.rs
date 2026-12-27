@@ -25,9 +25,10 @@ use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
 use serde::{Deserialize, Serialize};
-use tauri::async_runtime::Mutex as AsyncMutex;
+use tokio::sync::Mutex as AsyncMutex;
 
 pub use ninja::SheetEntry;
+pub use verdict::Verdict;
 pub use parse::parse_item;
 
 /// Offline fallback league, used only when the live league list can't be fetched.
@@ -843,25 +844,32 @@ impl Pricing {
             let mut fetched = ninja::fetch_exchange_rates(&self.client, &league)
                 .await
                 .map(|r| (r, RateSource::Ninja));
-            if fetched.is_none() && (league_changed || c.rates_source != Some(RateSource::Ninja)) {
+            if fetched.is_none()
+                && crate::rate_source::should_try_exchange(league_changed, c.rates_source)
+            {
                 fetched = self
                     .exchange_rates(&mut c, &league)
                     .await
                     .map(|r| (r, RateSource::Exchange));
             }
-            if let Some((rates, source)) = fetched {
-                c.rates = rates;
-                c.rates_at = Some(Instant::now());
-                c.rates_league = Some(league.clone());
-                c.rates_source = Some(source);
-            } else if league_changed {
-                // Refetch failed for a *different* league — never serve the prior
-                // league's ratios as this one. Drop to neutral seeds and leave rates_at
-                // unset so the next check retries.
-                c.rates = seeded_rates();
-                c.rates_at = None;
-                c.rates_league = Some(league.clone());
-                c.rates_source = None;
+            match crate::rate_source::rate_outcome(league_changed, fetched.as_ref().map(|(_, s)| *s)) {
+                crate::rate_source::RateOutcome::Replace(source) => {
+                    let (rates, _) = fetched.expect("Replace came from a fetched source");
+                    c.rates = rates;
+                    c.rates_at = Some(Instant::now());
+                    c.rates_league = Some(league.clone());
+                    c.rates_source = Some(source);
+                }
+                crate::rate_source::RateOutcome::ResetSeeds => {
+                    // Refetch failed for a *different* league — never serve the prior
+                    // league's ratios as this one. Drop to neutral seeds and leave rates_at
+                    // unset so the next check retries.
+                    c.rates = seeded_rates();
+                    c.rates_at = None;
+                    c.rates_league = Some(league.clone());
+                    c.rates_source = None;
+                }
+                crate::rate_source::RateOutcome::Keep => {}
             }
         }
 
@@ -914,6 +922,15 @@ impl Pricing {
                 .unwrap_or_else(|| DEFAULT_LEAGUE.to_string()),
         }
     }
+}
+
+#[cfg(test)]
+fn block_on<F: std::future::Future>(future: F) -> F::Output {
+    tokio::runtime::Builder::new_current_thread()
+        .enable_all()
+        .build()
+        .unwrap()
+        .block_on(future)
 }
 
 /// Round to two decimal places, matching the reference's `round(x, 2)` display
@@ -1212,13 +1229,13 @@ mod net_tests {
     #[ignore = "hits live poe.ninja"]
     fn smoke_bulk_divine_and_chaos() {
         let p = Pricing::new();
-        let div = tauri::async_runtime::block_on(p.price(&currency("Divine Orb")));
+        let div = block_on(p.price(&currency("Divine Orb")));
         eprintln!("Divine Orb → {:?} {:?}", div.status, div.listings);
         assert_eq!(div.status, PriceStatus::Success);
         // Plan 0003 T9: a divine is priced in exalts ("1 D" said nothing).
         assert!(div.listings[0].display.ends_with(" E"));
 
-        let chaos = tauri::async_runtime::block_on(p.price(&currency("Chaos Orb")));
+        let chaos = block_on(p.price(&currency("Chaos Orb")));
         eprintln!("Chaos Orb → {:?} {:?}", chaos.status, chaos.listings);
         assert_eq!(chaos.status, PriceStatus::Success);
         assert!(chaos.listings[0].exalt_val > 0.0);
@@ -1228,7 +1245,7 @@ mod net_tests {
         let m = chaos.market.clone().unwrap();
         eprintln!("market → {m:?} stack → {:?}", chaos.stack_value);
         assert!(m.divine.is_some_and(|d| d > 1.0) && m.chaos.is_some_and(|c| c > 0.0));
-        let stack = tauri::async_runtime::block_on(p.price(
+        let stack = block_on(p.price(
             &parse_item("Item Class: Stackable Currency\nRarity: Currency\nChaos Orb\n--------\nStack Size: 7/10").unwrap(),
         ));
         assert_eq!(stack.stack_value.unwrap().count, 7);
@@ -1256,7 +1273,7 @@ mod net_tests {
             +30% to Cold Resistance";
         let item = parse_item(text).unwrap();
         let p = Pricing::new();
-        let r = tauri::async_runtime::block_on(p.price(&item));
+        let r = block_on(p.price(&item));
         eprintln!(
             "gear → status={:?} msg={:?} listings={} stats={:?}",
             r.status,
@@ -1304,7 +1321,7 @@ mod net_tests {
             +30% to Cold Resistance";
         let item = parse_item(text).unwrap();
         let p = Pricing::new();
-        let first = tauri::async_runtime::block_on(p.price(&item));
+        let first = block_on(p.price(&item));
         assert!(matches!(first.status, PriceStatus::Success | PriceStatus::Empty));
 
         // Requery with every stat filter toggled off (base-category only) on the
@@ -1313,7 +1330,7 @@ mod net_tests {
         for s in &mut stats {
             s.active = false;
         }
-        let r = tauri::async_runtime::block_on(p.requery(
+        let r = block_on(p.requery(
             first.league.clone(),
             stats,
             first.base_properties.clone(),
@@ -1332,7 +1349,7 @@ mod net_tests {
         // Torment Thirst: its Artillery Bow base still exists (Victory Bane's "Advanced
         // Cultist Bow" is a pre-1.0 base trade2 no longer knows).
         let bow = parse_item(include_str!("fixtures/bow_torment_thirst.txt")).unwrap();
-        let first = tauri::async_runtime::block_on(p.price(&bow));
+        let first = block_on(p.price(&bow));
         eprintln!("bow → {:?} {:?} total={:?}", first.status, first.message, first.total);
         assert!(matches!(first.status, PriceStatus::Success | PriceStatus::Empty));
         assert!(first.base_properties.iter().any(|b| b.id == "dps" && b.active));
@@ -1362,7 +1379,7 @@ mod net_tests {
         for b in &mut props {
             b.active = true;
         }
-        let r = tauri::async_runtime::block_on(p.requery(
+        let r = block_on(p.requery(
             first.league.clone(),
             first.parsed_stats.clone(),
             props,
@@ -1371,7 +1388,7 @@ mod net_tests {
         assert!(matches!(r.status, PriceStatus::Success | PriceStatus::Empty));
 
         let way = parse_item(include_str!("fixtures/waystone_profane_bearings.txt")).unwrap();
-        let w = tauri::async_runtime::block_on(p.price(&way));
+        let w = block_on(p.price(&way));
         eprintln!("waystone → {:?} {:?} total={:?}", w.status, w.message, w.total);
         assert!(matches!(w.status, PriceStatus::Success | PriceStatus::Empty));
     }

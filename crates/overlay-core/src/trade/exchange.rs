@@ -135,7 +135,7 @@ pub(crate) fn rates_from_digests(digests: &[&Digest], league: &str) -> Option<Ha
             let (q, b) = *pairs.get(&(quote, base))?;
             (b, q)
         };
-        (vb > 0.0 && vq > 0.0).then(|| vq / vb)
+        (vb > 0.0 && vq > 0.0).then_some(vq / vb)
     };
 
     let divine = rate(DIVINE, EXALTED)?;
@@ -248,7 +248,7 @@ mod tests {
             .duration_since(std::time::UNIX_EPOCH)
             .unwrap()
             .as_secs();
-        let digests: Vec<Digest> = tauri::async_runtime::block_on(async {
+        let digests: Vec<Digest> = tokio::runtime::Builder::new_current_thread().enable_all().build().unwrap().block_on(async {
             let mut v = Vec::new();
             for h in recent_hours(now) {
                 if let Some(d) = fetch_digest(&client, h).await {

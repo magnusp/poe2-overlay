@@ -337,7 +337,7 @@ mod tests {
     #[test]
     #[ignore = "hits the live GGG trade2 data/stats endpoint"]
     fn rule_coverage_against_live_stats() {
-        let body: serde_json::Value = tauri::async_runtime::block_on(async {
+        let body: serde_json::Value = tokio::runtime::Builder::new_current_thread().enable_all().build().unwrap().block_on(async {
             reqwest::Client::builder()
                 .user_agent("Mozilla/5.0 (X11; Linux x86_64) poe2-overlay/0.1")
                 .build()
@@ -376,6 +376,19 @@ mod tests {
     #[test]
     fn detects_waystone() {
         assert!(is_waystone(&waystone("Monsters deal 30% increased Damage")));
+    }
+
+    #[test]
+    fn report_carries_level_flags_and_unflagged_count() {
+        let r = analyze(&waystone(
+            "Monsters fire 2 additional Projectiles\n32% increased Rarity of Items found in this Area",
+        ));
+        assert_eq!(r.level, DangerLevel::Dangerous);
+        assert_eq!(r.flags.len(), 1);
+        assert_eq!(r.flags[0].label, "Extra projectiles");
+        assert_eq!(r.flags[0].matched, "Monsters fire 2 additional Projectiles");
+        assert_eq!(r.unflagged, 1);
+        assert!(!r.item.is_empty());
     }
 
     #[test]

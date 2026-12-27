@@ -8,14 +8,12 @@
 //! stubbed here and wired per the active plan (T2-T4).
 
 mod capture;
-mod cheatsheet;
 mod clipboard;
-mod craft;
-mod danger;
 mod hotkey;
 mod mod_table;
 mod overlay;
-mod trade;
+
+pub use overlay_core::{cheatsheet, craft, danger, trade};
 
 use tauri::{AppHandle, Emitter, Manager, State, WebviewWindow};
 

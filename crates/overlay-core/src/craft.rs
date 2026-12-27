@@ -688,7 +688,7 @@ mod tests {
     use serde_json::{json, Value};
 
     fn sample(path: &str) -> String {
-        let dir = concat!(env!("CARGO_MANIFEST_DIR"), "/../crates/item-engine/tests/data/");
+        let dir = concat!(env!("CARGO_MANIFEST_DIR"), "/../item-engine/tests/data/");
         std::fs::read_to_string(format!("{dir}{path}")).unwrap()
     }
 

@@ -4,3 +4,17 @@
 //! craft verdict glue, market/status models, price verdicts, price-axis
 //! geometry, rate-source selection, and IPC contract types. It has no Tauri,
 //! gpui, Wayland, or OS dependencies.
+
+pub mod cheatsheet;
+pub mod craft;
+pub mod danger;
+pub mod mod_data;
+pub mod price_axis;
+pub mod rate_source;
+pub mod routing;
+pub mod status_line;
+pub mod trade;
+pub mod view_model;
+
+pub use routing::{route_price_check, PriceCheckRoute};
+pub use status_line::{RatesDisplay, StatusLineModel};
