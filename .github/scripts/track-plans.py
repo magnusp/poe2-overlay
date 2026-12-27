@@ -5,9 +5,9 @@ Plans are Discussions whose title starts with "Plan", or that carry a `plan` /
 `type:plan` label, or live in a `Plan` / `Plans` category.
 
 For each plan the script finds Issues that link back to the Discussion, reads the
-Discussion's Issue index, and reports mismatches in either direction. Output is
-sorted and contains no timestamps, so the same repository state always produces
-the same bytes.
+Discussion's Issue index, tracks top-level comments until they are minimized,
+and reports mismatches in either direction. Output is sorted and contains no
+timestamps, so the same repository state always produces the same bytes.
 
 Usage:
     .github/scripts/track-plans.py [--check]
@@ -121,6 +121,39 @@ query($cursor: String) {
 }
 """ % (OWNER, REPO, QUERY_PAGE)
 
+COMMENTS_QUERY = """
+query($number: Int!, $cursor: String) {
+  repository(owner: "%s", name: "%s") {
+    discussion(number: $number) {
+      comments(first: 100, after: $cursor) {
+        pageInfo { hasNextPage endCursor }
+        nodes {
+          databaseId
+          id
+          body
+          url
+          isMinimized
+          minimizedReason
+          author { login }
+          replies(first: 100) {
+            pageInfo { hasNextPage }
+            nodes {
+              databaseId
+              id
+              body
+              url
+              isMinimized
+              minimizedReason
+              author { login }
+            }
+          }
+        }
+      }
+    }
+  }
+}
+""" % (OWNER, REPO)
+
 ISSUES_QUERY = """
 query($cursor: String) {
   repository(owner: "%s", name: "%s") {
@@ -185,6 +218,56 @@ def fetch_issues() -> list[dict[str, Any]]:
             label["name"] for label in (node.get("labels") or {}).get("nodes") or []
         )
     return sorted(nodes, key=lambda node: node["number"])
+
+
+def normalize_comment(comment: dict[str, Any]) -> dict[str, Any]:
+    minimized = bool(comment["isMinimized"])
+    return {
+        "id": comment["id"],
+        "database_id": comment["databaseId"],
+        "author": (comment.get("author") or {}).get("login"),
+        "body": comment["body"] or "",
+        "url": comment["url"],
+        "is_minimized": minimized,
+        "minimized_reason": comment["minimizedReason"],
+        "status": "closed" if minimized else "open",
+    }
+
+
+def fetch_comments(discussion_number: int) -> list[dict[str, Any]]:
+    nodes: list[dict[str, Any]] = []
+    cursor: str | None = None
+    for _ in range(MAX_PAGES):
+        data = graphql(COMMENTS_QUERY, {"number": discussion_number, "cursor": cursor})
+        discussion = data["repository"].get("discussion")
+        if discussion is None:
+            fail(f"discussion #{discussion_number} not found")
+        connection = discussion["comments"]
+        nodes.extend(connection["nodes"])
+        page_info = connection["pageInfo"]
+        if not page_info["hasNextPage"]:
+            break
+        cursor = page_info["endCursor"]
+    else:
+        fail(f"discussion #{discussion_number} has too many comments")
+    comments: list[dict[str, Any]] = []
+    for raw in nodes:
+        replies_connection = raw.get("replies") or {}
+        if (replies_connection.get("pageInfo") or {}).get("hasNextPage"):
+            fail(
+                f"discussion #{discussion_number} comment #{raw['databaseId']} "
+                "has more than 100 replies"
+            )
+        comment = normalize_comment(raw)
+        comment["replies"] = sorted(
+            (
+                normalize_comment(reply)
+                for reply in replies_connection.get("nodes") or []
+            ),
+            key=lambda reply: reply["database_id"],
+        )
+        comments.append(comment)
+    return sorted(comments, key=lambda comment: comment["database_id"])
 
 
 def is_plan(discussion: dict[str, Any]) -> bool:
@@ -334,6 +417,17 @@ def build_report() -> dict[str, Any]:
         number = discussion["number"]
         body = discussion["body"]
         findings: list[dict[str, Any]] = []
+        comments = fetch_comments(number)
+        for comment in comments:
+            if not comment["is_minimized"]:
+                findings.append(
+                    finding(
+                        "warning",
+                        "open_comment",
+                        f"discussion comment #{comment['database_id']} by "
+                        f"{comment['author'] or 'unknown'} is not minimized",
+                    )
+                )
 
         index_present, index_text = extract_index(body)
         if index_present:
@@ -447,6 +541,7 @@ def build_report() -> dict[str, Any]:
             "issue_index_present": index_present,
             "plan_state": plan_state(linked_records),
             "issues": linked_records,
+            "comments": comments,
             "findings": findings,
         }
         plans.append(plan)
@@ -463,12 +558,17 @@ def build_report() -> dict[str, Any]:
     unique_issues = {
         issue["number"]: issue for plan in plans for issue in plan["issues"]
     }
+    all_comments = [comment for plan in plans for comment in plan["comments"]]
     plan_states = {"active": 0, "blocked": 0, "complete": 0, "planned": 0}
     for plan in plans:
         plan_states[plan["plan_state"]] += 1
     summary = {
         "plans": len(plans),
         "plan_states": plan_states,
+        "comments": len(all_comments),
+        "open_comments": sum(
+            1 for comment in all_comments if not comment["is_minimized"]
+        ),
         "issues": len(unique_issues),
         "open_issues": sum(
             1 for issue in unique_issues.values() if issue["state"] == "OPEN"
