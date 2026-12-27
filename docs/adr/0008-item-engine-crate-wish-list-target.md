@@ -4,9 +4,9 @@ status: accepted
 
 # 0008 — Crafting advice comes from an item engine crate and is measured against the player's own wish lists
 
-**Implemented by:** [docs/plans/active/0005-craft-tool.md](../plans/active/0005-craft-tool.md)
+**Implemented by:** `crates/item-engine` (partial; gpui port pending)
 **Hard to reverse:** H6 — the craft tool, later pricing work and `poe2-mcp` are built on the engine crate's item-state model; H1 — wish-list profiles are saved player data.
-**Builds on:** [ADR-0004](0004-pricing-core-warm-client-event-contract.md) (the event contract the craft tool extends)
+**Builds on:** [ADR-0004](0004-pricing-core-warm-client-event-contract.md) (the result contract the craft tool extends)
 
 The overlay gains an **item engine**: a Rust crate in this repo, with no Tauri or overlay
 dependency, that holds the mod table and the crafting rules and turns a copied item into an

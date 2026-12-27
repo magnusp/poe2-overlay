@@ -1,5 +1,5 @@
 //! Item-state rules on hand-built items against the plan 0005 T1 samples (`tests/data/`).
-//! The six copied fixtures run through the overlay's parser in `src-tauri/src/craft.rs`.
+//! The six copied fixtures run through the overlay's parser in `crates/overlay-core/src/craft.rs`.
 
 use item_engine::convert::{build, Sources};
 use item_engine::state::{Block, Found, Slots};

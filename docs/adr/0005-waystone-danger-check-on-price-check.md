@@ -2,17 +2,17 @@
 status: accepted
 ---
 
-# 0005 — A price-check on a Waystone yields a danger verdict, not a price (separate event, static keyword ruleset)
+# 0005 — A price-check on a Waystone yields a danger verdict, not a price (separate result, static keyword ruleset)
 
-**Implemented by:** [docs/plans/archive/0001-mvp-price-check-overlay.md](../plans/archive/0001-mvp-price-check-overlay.md) (T7), commits 0b1fcf1 (T7)
-**Builds on:** [ADR-0002](0002-kde-global-shortcut-hotkey.md) (the hotkey/clipboard/parse path) and [ADR-0004](0004-pricing-core-warm-client-event-contract.md) (the overlay event contract this extends)
+**Implemented by:** commit 0b1fcf1 (original Tauri build)
+**Builds on:** [ADR-0002](0002-global-shortcut-single-instance-ipc.md) (the hotkey/clipboard/parse path) and [ADR-0004](0004-pricing-core-warm-client-event-contract.md) (the overlay result contract this extends)
 
 The price-check hotkey is overloaded: when the copied item is a **Waystone** (item class
-`Waystones`), the app does **not** price it. Instead it analyzes the waystone's mods
-against a curated, build-agnostic danger ruleset and emits a `price-check-danger` event
-carrying a `DangerReport` (a `DangerLevel` — Safe / Caution / Dangerous / Deadly — plus
-the matched dangers); the overlay shows a danger panel. The analysis is local, synchronous
-and uses no GGG quota. Non-waystone items price exactly as before.
+`Waystones`), the app does **not** price it. Instead it analyzes the waystone's mods against a
+curated, build-agnostic danger ruleset and delivers a separate danger result carrying a
+`DangerReport` (a `DangerLevel` — Safe / Caution / Dangerous / Deadly — plus the matched
+dangers); the gpui overlay shows a danger panel. The analysis is local, synchronous and uses no
+GGG quota. Non-waystone items price exactly as before.
 
 ## Context
 
@@ -37,13 +37,13 @@ hotkey (no second shortcut), and a static curated ruleset (build-awareness defer
 
 - **Overload the price-check hotkey by item type.** `hotkey::price_check`, after parsing,
   branches: a waystone goes to the danger-checker and returns; everything else prices.
-  No new KDE shortcut.
+  No new shortcut.
 - **Waystones are not priced.** The danger verdict replaces the price for them. (Re-adding
   optional waystone pricing later is a small, additive change.)
-- **Separate event + module, decoupled from pricing.** A new top-level `danger` module owns
+- **Separate result + module, decoupled from pricing.** A new top-level `danger` module owns
   `DangerReport` / `DangerLevel` / `DangerFlag` and `analyze(&ParsedItem)`; the verdict is
-  emitted on its own `price-check-danger` event (not folded into `PriceResult`). The overlay
-  renders a danger panel or the price card depending on which event fired.
+  delivered as a separate danger result/state (not folded into `PriceResult`). The gpui overlay
+  renders a danger panel or the price card depending on which result is active.
 - **Static, build-agnostic keyword ruleset.** Each rule is a set of lowercased substring
   keywords (robust to the rolled numbers in the copied text) → a severity + label + "why",
   grounded in the real PoE2 mod phrasings. A few combinations (monster crit-chance + crit-
@@ -59,5 +59,5 @@ hotkey (no second shortcut), and a static curated ruleset (build-awareness defer
   and opinionated (build-agnostic) — a future build-aware mode (the rejected T7 option) would
   tailor them, and would supersede this if adopted.
 - Tablets and other map devices are out of scope (waystones only) for now.
-- The overlay now has two result shapes over one hotkey; the frontend must swap panels cleanly
-  between price and danger checks (handled in `App.vue`).
+- The overlay now has two result shapes over one hotkey; the gpui views must swap panels cleanly
+  between price and danger checks.

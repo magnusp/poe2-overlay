@@ -1,0 +1,20 @@
+[tools]
+gh = "latest"
+rust = "1.101.0"
+uv = "latest"
+
+[tasks.compile]
+description = "Compile the workspace (item engine, overlay core, gpui shell)"
+run = "cargo build --workspace"
+
+[tasks.test]
+description = "Run the workspace test suites"
+run = "cargo test --workspace"
+
+[tasks.plans]
+description = "Report plans in GitHub Discussions as deterministic JSON"
+run = "uv run --no-project .github/scripts/track-plans.py"
+
+[tasks.plans-check]
+description = "Report plans as JSON and exit 1 on consistency findings"
+run = "uv run --no-project .github/scripts/track-plans.py --check"

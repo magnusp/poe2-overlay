@@ -52,7 +52,7 @@ fn records_the_version_and_schema() {
 
 #[test]
 fn reproduces_the_buckler_fixture_tiers() {
-    // src-tauri/src/trade/fixtures/buckler_doom_bastion.txt (Bladeguard Buckler).
+    // crates/overlay-core/src/trade/fixtures/buckler_doom_bastion.txt (Bladeguard Buckler).
     let t = table();
     let p = pool(&t, "Bucklers", "Bladeguard Buckler");
     for (side, name, tier) in [
@@ -69,7 +69,7 @@ fn reproduces_the_buckler_fixture_tiers() {
 
 #[test]
 fn reproduces_the_bow_fixture_tiers() {
-    // src-tauri/src/trade/fixtures/bow_torment_thirst.txt (Artillery Bow). "Mercenary's"
+    // crates/overlay-core/src/trade/fixtures/bow_torment_thirst.txt (Artillery Bow). "Mercenary's"
     // is the copy's Desecrated prefix and "of Ease" its Crafted suffix: both are regular
     // pool mods (T1).
     let t = table();

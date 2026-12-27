@@ -1,5 +1,5 @@
 //! The item engine (ADR-0008): the mod table and, in later tasks of plan 0005, the item
-//! state, crafting rules, verdict and moves. No Tauri or overlay dependency, so other
+//! state, crafting rules, verdict and moves. No UI or overlay dependency, so other
 //! callers can use it too.
 //!
 //! - [`table`]: the trimmed mod table the engine reads.

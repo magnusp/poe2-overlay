@@ -2,7 +2,7 @@
 //! items against the plan 0005 T1 samples (`tests/data/`). Bladeguard Buckler tiers, by
 //! required level: life T1 70, T2 65, T3 60, T5 46; dexterity T1 74, T2 66, T3 55; chaos
 //! resistance T1 81, T2 68, T3 56, T6 16. Penumbra Ring life T1 54. Each family is its own
-//! mod group. The fixtures' verdicts are in `src-tauri/src/craft.rs`.
+//! mod group. The fixtures' verdicts are in `crates/overlay-core/src/craft.rs`.
 
 use item_engine::convert::{build, Sources};
 use item_engine::state::Block;

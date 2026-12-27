@@ -1,7 +1,7 @@
 //! Crafting rules and moves (plan 0005 T5): one test per rule on hand-built items against
 //! the plan 0005 T1 samples (`tests/data/`). Bladeguard Buckler tiers, by required level:
 //! life T1 70, T3 60, T5 46, T9 16; chaos resistance T1 81, T2 68, T5 30; dexterity T1 74.
-//! The fixtures' move lists are in `src-tauri/src/craft.rs`.
+//! The fixtures' move lists are in `crates/overlay-core/src/craft.rs`.
 
 use item_engine::convert::{build, Sources};
 use item_engine::moves::{moves, Blocked, Group, Hit, Moves, Why};

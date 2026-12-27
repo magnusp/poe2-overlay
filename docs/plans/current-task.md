@@ -1,2 +1,0 @@
-plan: active/0002-windows-port
-active: T1 done (seam split; windows-check CI green — stubs compile + 25 portable tests pass on Windows; commit b747192). Next: T2 Windows overlay window + T3 input path — both need the Windows test PC (clone repo, or wait for a T4 Actions artifact). Other candidates: regex cheat-sheet restore (ADR-0006), danger-ruleset tuning. 0001 archived 2026-07-12, all tasks user-confirmed in-game.
