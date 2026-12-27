@@ -1,3 +1,28 @@
 [tools]
 gh = "latest"
 rust = "1.101.0"
+
+[tasks.frontend]
+description = "Install dependencies if needed and build the Vue frontend for the Tauri host"
+run = """
+if [ ! -d node_modules ]; then
+  npm ci
+fi
+npm run build
+"""
+
+[tasks.compile]
+description = "Compile the item engine and Tauri overlay"
+depends = ["frontend"]
+run = [
+  "cargo build --manifest-path crates/item-engine/Cargo.toml",
+  "cargo build --manifest-path src-tauri/Cargo.toml",
+]
+
+[tasks.test]
+description = "Run the item engine and Tauri test suites"
+depends = ["frontend"]
+run = [
+  "cargo test --manifest-path crates/item-engine/Cargo.toml",
+  "cargo test --manifest-path src-tauri/Cargo.toml",
+]
